@@ -145,4 +145,4 @@ does not collect home/street addresses.
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+[MIT](LICENSE) © 2026 Michael Strasser.
