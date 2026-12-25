@@ -1,0 +1,180 @@
+// LinkedIn enrichment provider abstraction.
+//
+// Layered on top of the AI/derived data in enrich.js to fill a blank photo,
+// job title, or company from LinkedIn PUBLIC profile data. Provider-agnostic:
+// add another adapter to PROVIDERS and select it with LINKEDIN_PROVIDER.
+//
+// Currently implemented: "brightdata" (https://brightdata.com) — a public-data
+// scraper. It needs no LinkedIn credentials, collects only logged-out public
+// data, and has won the landmark public-scraping cases (Meta, X). Note those
+// wins were not against LinkedIn itself, so some residual ToS risk remains as
+// the customer feeding it URLs. Your API key stays server-side.
+import {
+  LINKEDIN_PROVIDER, LINKEDIN_CONFIGURED, LINKEDIN_CACHE_DAYS,
+  BRIGHTDATA_API_KEY, BRIGHTDATA_DATASET_ID, BRIGHTDATA_DISCOVER,
+  BRIGHTDATA_TIMEOUT_MS, BRIGHTDATA_POLL_MS,
+} from "./config.js";
+import { getLinkedinCache, setLinkedinCache } from "./db.js";
+
+const BD = "https://api.brightdata.com/datasets/v3";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function authHeaders() {
+  return { "Content-Type": "application/json", Authorization: "Bearer " + BRIGHTDATA_API_KEY };
+}
+
+function normalizeUrl(u) {
+  if (!u) return "";
+  let s = String(u).trim();
+  if (!s) return "";
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s.replace(/^\/+/, "");
+  return s.replace(/[#?].*$/, "").replace(/\/+$/, "");
+}
+
+const firstNonEmpty = (...vals) => {
+  for (const v of vals) {
+    if (v == null) continue;
+    const s = typeof v === "string" ? v.trim() : v;
+    if (s) return s;
+  }
+  return null;
+};
+
+// Map a Bright Data LinkedIn person record to our enrichment shape. Field names
+// are matched defensively so a schema tweak doesn't silently drop the photo.
+function mapProfile(rec) {
+  if (!rec || typeof rec !== "object") return null;
+  const cc = rec.current_company && typeof rec.current_company === "object" ? rec.current_company : {};
+  const loc = firstNonEmpty(
+    rec.location,
+    [rec.city, rec.state, rec.country_code].filter(Boolean).join(", ") || null,
+  );
+  const photo = firstNonEmpty(rec.avatar, rec.profile_pic_url, rec.profile_image_url, rec.photo);
+  const title = firstNonEmpty(rec.position, cc.title, rec.headline);
+  const company = firstNonEmpty(cc.name, rec.company, rec.current_company_name);
+  const url = firstNonEmpty(rec.url, rec.input_url, rec.linkedin_url);
+  const summary = firstNonEmpty(rec.about, rec.headline);
+  const fullName = firstNonEmpty(rec.name, [rec.first_name, rec.last_name].filter(Boolean).join(" ") || null);
+  if (!photo && !title && !company && !url) return null; // nothing useful
+  return {
+    fullName: fullName || null,
+    jobTitle: title || null,
+    company: company || null,
+    location: loc || null,
+    linkedinUrl: url ? normalizeUrl(url) : null,
+    summary: summary ? String(summary).slice(0, 240) : null,
+    photo: photo || null,
+  };
+}
+
+async function bdFetch(url, opts, signal) {
+  const r = await fetch(url, { ...opts, signal });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`brightdata ${r.status} ${text.slice(0, 200)}`);
+  try { return text ? JSON.parse(text) : null; } catch { return null; }
+}
+
+// Trigger an async collection, then poll until the rows are ready.
+async function brightdataCollect(inputs, { discover = false } = {}, deadline) {
+  const params = new URLSearchParams({
+    dataset_id: BRIGHTDATA_DATASET_ID, format: "json", include_errors: "true",
+  });
+  if (discover) { params.set("type", "discover_new"); params.set("discover_by", "name"); }
+
+  const timed = () => {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), Math.max(1, deadline - Date.now()));
+    return { signal: c.signal, clear: () => clearTimeout(t) };
+  };
+
+  // Kick off the job.
+  let s = timed();
+  let trig;
+  try {
+    trig = await bdFetch(`${BD}/trigger?${params}`,
+      { method: "POST", headers: authHeaders(), body: JSON.stringify(inputs) }, s.signal);
+  } finally { s.clear(); }
+
+  if (Array.isArray(trig)) return trig;                 // already returned rows
+  const snapshotId = trig && (trig.snapshot_id || trig.snapshotId);
+  if (!snapshotId) return null;
+
+  // Poll progress until ready or out of time.
+  let ready = false;
+  while (Date.now() < deadline) {
+    await sleep(BRIGHTDATA_POLL_MS);
+    s = timed();
+    let prog;
+    try { prog = await bdFetch(`${BD}/progress/${snapshotId}`, { headers: authHeaders() }, s.signal); }
+    finally { s.clear(); }
+    const status = prog && prog.status;
+    if (status === "ready") { ready = true; break; }
+    if (status === "failed" || status === "error") throw new Error("brightdata collection failed");
+  }
+  if (!ready) throw new Error("brightdata timed out");
+
+  s = timed();
+  try {
+    const rows = await bdFetch(`${BD}/snapshot/${snapshotId}?format=json`, { headers: authHeaders() }, s.signal);
+    return Array.isArray(rows) ? rows : (rows ? [rows] : null);
+  } finally { s.clear(); }
+}
+
+async function brightdata({ linkedinUrl, name, company }) {
+  const deadline = Date.now() + BRIGHTDATA_TIMEOUT_MS;
+  let rows = null;
+
+  if (linkedinUrl) {
+    rows = await brightdataCollect([{ url: normalizeUrl(linkedinUrl) }], {}, deadline);
+  } else if (BRIGHTDATA_DISCOVER && name) {
+    const parts = String(name).trim().split(/\s+/);
+    const first_name = parts.shift() || "";
+    const last_name = parts.join(" ");
+    if (first_name && last_name) {
+      rows = await brightdataCollect([{ first_name, last_name }], { discover: true }, deadline);
+    }
+  }
+
+  const mapped = (Array.isArray(rows) ? rows : []).map(mapProfile).filter(Boolean);
+  if (!mapped.length) return null;
+
+  // When discovering by name, prefer a row whose company matches the hint.
+  if (company) {
+    const want = String(company).toLowerCase().slice(0, 12);
+    const hit = mapped.find((m) => m.company && m.company.toLowerCase().includes(want));
+    if (hit) return hit;
+  }
+  return mapped[0];
+}
+
+const PROVIDERS = { brightdata };
+
+/** Look up LinkedIn public data for one person. Returns the mapped profile,
+ *  or null (no provider / no match). Throws only on a provider/network error. */
+export async function fetchLinkedIn({ linkedinUrl = "", name = "", company = "" }) {
+  if (!LINKEDIN_CONFIGURED) return null;
+
+  const url = normalizeUrl(linkedinUrl);
+  const key = url
+    ? `u:${url.toLowerCase()}`
+    : (name ? `n:${name.toLowerCase().trim()}|${(company || "").toLowerCase().trim()}` : "");
+  if (!key) return null;
+
+  const cached = getLinkedinCache(key, LINKEDIN_CACHE_DAYS * 86400_000);
+  if (cached) return cached.data;                        // hit (data may be null)
+
+  const fn = PROVIDERS[LINKEDIN_PROVIDER];
+  if (!fn) return null;
+
+  const result = await fn({ linkedinUrl: url, name, company });
+  setLinkedinCache(key, result || null);                 // cache misses too
+  return result;
+}
+
+export function linkedinStatus() {
+  return {
+    provider: LINKEDIN_PROVIDER || null,
+    configured: LINKEDIN_CONFIGURED,
+    discover: LINKEDIN_PROVIDER === "brightdata" ? BRIGHTDATA_DISCOVER : false,
+  };
+}

@@ -57,6 +57,31 @@ export const MODEL = process.env.AI_MODEL || DEFAULT_MODEL[PROVIDER] || "";
 export const MODEL_DEEP = process.env.AI_MODEL_DEEP || MODEL;
 export const AI_CONFIGURED = Boolean(PROVIDER && AI_KEY && DEFAULT_MODEL[PROVIDER]);
 
+/* -------------------------- LinkedIn enrichment -------------------------- */
+// Optional LinkedIn data provider, layered on top of the AI/derived data to
+// fill a blank photo / title / company. "" = off. Supported: "brightdata".
+export const LINKEDIN_PROVIDER = (process.env.LINKEDIN_PROVIDER || "").toLowerCase();
+
+// Bright Data (https://brightdata.com) — scrapes PUBLIC LinkedIn data by URL.
+// Your key stays server-side; nothing is sent to the browser.
+export const BRIGHTDATA_API_KEY = process.env.BRIGHTDATA_API_KEY || "";
+// LinkedIn "people profiles — collect by URL" dataset. Override only if Bright
+// Data changes the id for your account.
+export const BRIGHTDATA_DATASET_ID = process.env.BRIGHTDATA_DATASET_ID || "gd_l1viktl72bvl7bjuj0";
+// Allow name-based discovery when a contact has no LinkedIn URL (slower, noisier,
+// may return the wrong person). Set false to only enrich contacts that already
+// have a LinkedIn URL.
+export const BRIGHTDATA_DISCOVER = (process.env.BRIGHTDATA_DISCOVER ?? "true").toLowerCase() !== "false";
+// Async poll budget — scraping takes longer than a plain API call.
+export const BRIGHTDATA_TIMEOUT_MS = Number(process.env.BRIGHTDATA_TIMEOUT_MS || 90000);
+export const BRIGHTDATA_POLL_MS = Number(process.env.BRIGHTDATA_POLL_MS || 3000);
+// How long a cached LinkedIn lookup (hit or miss) is reused before a new call
+// spends another credit.
+export const LINKEDIN_CACHE_DAYS = Number(process.env.LINKEDIN_CACHE_DAYS || 30);
+
+export const LINKEDIN_CONFIGURED =
+  LINKEDIN_PROVIDER === "brightdata" && Boolean(BRIGHTDATA_API_KEY && BRIGHTDATA_DATASET_ID);
+
 export const GOOGLE_SCOPES = [
   "openid", "email", "profile",
   "https://www.googleapis.com/auth/contacts",

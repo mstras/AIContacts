@@ -2,7 +2,9 @@
 import crypto from "node:crypto";
 import {
   PROVIDER, AI_KEY, SEARCH, REQUEST_TIMEOUT, MODEL, MODEL_DEEP, AI_CONFIGURED,
+  LINKEDIN_CONFIGURED,
 } from "./config.js";
+import { fetchLinkedIn } from "./linkedin.js";
 
 const LIMITS = {
   normal: { maxTokens: 1024, maxUses: 5 },
@@ -270,7 +272,46 @@ export async function enrichContact({ name = "", email = "", company = "", deep 
     }
   }
 
-  data.source = usedAI ? (deep ? "ai-deep" : "ai") : (requireSearch ? "none" : "derived");
+  // ---- LinkedIn provider augmentation (fills blank photo/title/company only) ----
+  // Skip-existing: only query the provider when a target field is still blank
+  // (a Gravatar fallback counts as "no real photo"), so an already-enriched
+  // contact never re-spends a credit. Caching lives in the provider layer.
+  let usedLinkedIn = false;
+  let linkedinError = null;
+  if (LINKEDIN_CONFIGURED) {
+    const needPhoto = !data.photo || /gravatar\.com/.test(String(data.photo));
+    const needTitle = !data.jobTitle;
+    const needCompany = !data.company;
+    if (needPhoto || needTitle || needCompany) {
+      try {
+        const li = await fetchLinkedIn({
+          linkedinUrl: data.linkedinUrl || "",
+          name: data.name || cleaned || original,
+          company: data.company || company,
+        });
+        if (li) {
+          if (needPhoto && li.photo) { data.photo = li.photo; usedLinkedIn = true; }
+          if (needTitle && li.jobTitle) { data.jobTitle = li.jobTitle; usedLinkedIn = true; }
+          if (needCompany && li.company) { data.company = li.company; usedLinkedIn = true; }
+          if (!data.location && li.location) { data.location = li.location; usedLinkedIn = true; }
+          if (!data.linkedinUrl && li.linkedinUrl) { data.linkedinUrl = li.linkedinUrl; usedLinkedIn = true; }
+          if (!data.summary && li.summary) data.summary = li.summary;
+          if (li.fullName && (!data.name || data.nameSource === "original")) {
+            data.name = li.fullName;
+            data.nameSource = "linkedin";
+            usedLinkedIn = true;
+          }
+        }
+      } catch (e) {
+        linkedinError = String(e.message || e);
+      }
+    }
+  }
+
+  const base = usedAI ? (deep ? "ai-deep" : "ai") : (requireSearch ? "none" : "derived");
+  data.source = usedLinkedIn ? (usedAI ? `${base}+linkedin` : "linkedin") : base;
+  data.linkedin = usedLinkedIn;
+  data.linkedinError = linkedinError;
   data.aiError = aiError;
   return data;
 }

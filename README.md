@@ -38,6 +38,9 @@ Dark mode is built in and follows your system (with a manual toggle):
 - **Enrich.** Each contact gets email-derived data (company, website, logo, Gravatar photo), then —
   if an AI provider is configured — a web-grounded **job title, location, profile, and corrected
   name** merged on top. **Deep re-check** re-runs the weak ones with a more thorough search.
+- **LinkedIn (optional).** With a LinkedIn provider configured, a blank **photo / title / company**
+  is filled from LinkedIn PUBLIC profile data. Lookups are cached and skip anyone already enriched,
+  so credits aren't re-spent. See [LinkedIn enrichment](#linkedin-enrichment-optional).
 - **Review.** Filter by status, correct or override any field by hand (your values win), or reject
   the machine's data for a contact.
 - **Sync back.** **Push to Google** writes enriched fields back to Google Contacts — the contacts you
@@ -104,6 +107,11 @@ allowlisted emails are let in; everyone else is rejected even with a valid Googl
 | `AI_MODEL` | per-provider | Override model. Defaults `claude-sonnet-4-6` / `gpt-4o` / `gemini-2.0-flash`. |
 | `AI_MODEL_DEEP` | = `AI_MODEL` | Stronger model used only for **Deep check** passes. |
 | `AI_WEB_SEARCH` | `true` | Provider web-search grounding. |
+| `LINKEDIN_PROVIDER` | _(blank)_ | `brightdata`, or blank to disable LinkedIn lookups. |
+| `BRIGHTDATA_API_KEY` | _(blank)_ | Bright Data API token. Required when `LINKEDIN_PROVIDER=brightdata`. |
+| `BRIGHTDATA_DATASET_ID` | `gd_l1viktl72bvl7bjuj0` | LinkedIn people-profiles (collect-by-URL) dataset. |
+| `BRIGHTDATA_DISCOVER` | `true` | Allow name-based lookup when a contact has no LinkedIn URL. |
+| `LINKEDIN_CACHE_DAYS` | `30` | How long a cached lookup (hit or miss) is reused before re-spending. |
 | `PUBLIC_URL` | _(blank)_ | Public origin; required for Google login; enables secure cookies when https. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | _(blank)_ | OAuth client. Blank = local mode. |
 | `ALLOWED_EMAILS` | _(blank)_ | Comma-separated emails allowed to sign in. Empty = nobody. |
@@ -111,6 +119,40 @@ allowlisted emails are let in; everyone else is rejected even with a valid Googl
 | `AUTH_USER` / `AUTH_PASSWORD` | `admin` / _(blank)_ | Optional shared Basic-Auth gate in front of everything. |
 | `DATA_DIR` | `/data` | SQLite + secret location (mount as a volume). |
 | `PORT` | `8787` | Listen port. |
+
+## LinkedIn enrichment (optional)
+
+LinkedIn closed its profile API to third parties, blocks scraping, and actively sues scrapers (it shut
+down Proxycurl in 2025). AIContacts therefore does **not** scrape LinkedIn itself or use your LinkedIn
+login. Instead it can call a **licensed public-data provider** as an optional, server-side layer that
+fills only a blank photo, title, or company.
+
+**Bright Data** (`LINKEDIN_PROVIDER=brightdata`) is the reference adapter. It collects only logged-out
+PUBLIC data (no LinkedIn credentials), and has won the landmark public-scraping cases against Meta and
+X. Those wins were **not** against LinkedIn, so some residual ToS risk remains for you as the customer —
+weigh that before enabling it.
+
+```ini
+LINKEDIN_PROVIDER=brightdata
+BRIGHTDATA_API_KEY=your-brightdata-token
+```
+
+How it behaves:
+
+- Runs **after** the AI/derived pass, and only when the photo, title, or company is still blank
+  (a Gravatar fallback counts as "no photo"). Already-enriched contacts are skipped.
+- Prefers a contact's known **LinkedIn URL**; otherwise looks up by name + company when
+  `BRIGHTDATA_DISCOVER=true` (slower and can mismatch on common names).
+- Every lookup — including a no-match — is **cached** (`LINKEDIN_CACHE_DAYS`) so the same person never
+  costs a second credit.
+
+**Cost & coverage.** Bright Data's free tier is ~5,000 records/month, and you're billed ~1 record per
+successful match (no-match = free), so a few-hundred-contact list is effectively free. Coverage is the
+real limiter: Bright Data is a professional database, so personal contacts often won't match.
+
+Adding another provider is a small adapter in `server/linkedin.js` (map its response to
+`{ fullName, jobTitle, company, location, linkedinUrl, summary, photo }`) plus a `LINKEDIN_PROVIDER`
+value — the caching, skip-existing, and field-merge logic are provider-agnostic.
 
 ## Security
 

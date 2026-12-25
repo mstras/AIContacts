@@ -6,6 +6,7 @@ import {
   PORT, DIST, AUTH_ON, AUTH_USER, AUTH_PASS, GOOGLE_ENABLED, ALLOWED_EMAILS, PUBLIC_URL,
 } from "./config.js";
 import { enrichContact, aiStatus } from "./enrich.js";
+import { linkedinStatus } from "./linkedin.js";
 import { mountAuth, requireAuth } from "./auth.js";
 import { markSynced } from "./db.js";
 import * as store from "./db.js";
@@ -37,7 +38,7 @@ app.use(express.json({ limit: "2mb" }));
 
 /* ------------------------------ config ------------------------------ */
 app.get("/api/config", (_req, res) => {
-  res.json({ ...aiStatus(), googleEnabled: GOOGLE_ENABLED });
+  res.json({ ...aiStatus(), googleEnabled: GOOGLE_ENABLED, linkedin: linkedinStatus() });
 });
 
 mountAuth(app);
@@ -131,4 +132,8 @@ app.listen(PORT, () => {
   console.log(ai.configured
     ? `AI provider: ${ai.provider} (${ai.model}${ai.deepModel !== ai.model ? `, deep: ${ai.deepModel}` : ""}), web search ${ai.webSearch ? "on" : "off"}`
     : "No AI provider configured — serving email-derived data only.");
+  const li = linkedinStatus();
+  console.log(li.configured
+    ? `LinkedIn provider: ${li.provider} (fills blank photo/title/company${li.discover ? ", name discovery on" : ""})`
+    : "LinkedIn provider: off — set LINKEDIN_PROVIDER + BRIGHTDATA_API_KEY to enable.");
 });

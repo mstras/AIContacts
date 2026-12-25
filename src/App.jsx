@@ -830,6 +830,7 @@ export default function App() {
                   <div><span>Model</span><b>{cfg?.model || "—"}</b></div>
                   <div><span>Deep model</span><b>{cfg?.deepModel || cfg?.model || "—"}</b></div>
                   <div><span>Web search</span><b>{cfg?.webSearch ? "on" : "off"}</b></div>
+                  <div><span>LinkedIn source</span><b>{cfg?.linkedin?.configured ? cfg.linkedin.provider : "off"}</b></div>
                   <div><span>Status</span><b style={{ color: cfg?.configured ? "var(--good)" : "var(--bad)" }}>
                     {cfg?.configured ? "connected" : "not configured"}</b></div>
                 </div>
