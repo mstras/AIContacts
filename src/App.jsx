@@ -144,6 +144,32 @@ const STYLE = `
 .cd-kv div b{font-weight:600}
 .cd-engine p{margin:14px 0 0;font-size:12px;color:var(--muted);line-height:1.55}
 .cd-engine code{background:var(--paper2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:11.5px}
+/* LinkedIn match review */
+.cd-reviewwrap{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,12,34,.45)}
+@media (min-width:640px){.cd-reviewwrap{align-items:center;padding:24px}}
+.cd-reviewcard{background:var(--paper);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:620px;max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+@media (min-width:640px){.cd-reviewcard{border-radius:18px}}
+.cd-reviewhead{display:flex;align-items:flex-start;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line2)}
+.cd-reviewhead h3{margin:0;font-family:var(--display);font-size:18px;font-weight:700}
+.cd-reviewhead p{margin:4px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
+.cd-reviewhead .cd-iconbtn{margin-left:auto;flex:0 0 auto}
+.cd-reviewbody{overflow-y:auto;padding:4px 20px;flex:1 1 auto}
+.cd-reviewrow{padding:14px 0;border-bottom:1px solid var(--line2)}
+.cd-reviewrow:last-child{border-bottom:0}
+.cd-reviewwho .nm{font-weight:600;font-size:14px}
+.cd-reviewwho .meta{font-size:12px;color:var(--muted);margin-top:1px}
+.cd-cands{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.cd-cand{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--paper2)}
+.cd-cand.on{border-color:var(--signal);background:var(--signal-soft)}
+.cd-cand input{margin-top:3px;accent-color:var(--signal);flex:0 0 auto}
+.cd-candbody{min-width:0}
+.cd-cand .ch{font-size:13px;font-weight:500;color:var(--ink);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.cd-cand .cl{font-size:12px;color:var(--muted);margin-top:1px}
+.cd-cand .cu{font-size:11.5px;color:var(--signal);text-decoration:none;word-break:break-all;display:inline-block;margin-top:2px}
+.cd-cand.skip .ch{color:var(--muted)}
+.cd-confident{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--good);background:var(--good-bg);border:1px solid var(--good-line);border-radius:999px;padding:1px 7px}
+.cd-reviewfoot{display:flex;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line2);padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+.cd-reviewcount{font-size:12.5px;color:var(--muted)}
 .cd-warnpill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;
   color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:999px;padding:4px 9px}
 
@@ -469,6 +495,11 @@ export default function App() {
   const [pushing, setPushing] = useState(false);
   const [syncedAt, setSyncedAt] = useState(null);
   const [msg, setMsg] = useState("");
+  const [matching, setMatching] = useState(false);
+  const [matchProg, setMatchProg] = useState({ done: 0, total: 0 });
+  const [review, setReview] = useState(null);     // null | [{id,name,company,location,candidates,pick}]
+  const [pulling, setPulling] = useState(false);
+  const [pullProg, setPullProg] = useState({ done: 0, total: 0 });
   const stopRef = useRef(false);
   const fileRef = useRef(null);
   const selAllRef = useRef(null);
@@ -676,6 +707,84 @@ export default function App() {
     applyResult(row.__id, result);
     persistEnrichment(row, mergeApplied(row._e, result));
   }, [enrichOne, persistEnrichment]);
+
+  /* --------- LinkedIn match (two-pass) --------- */
+  // Pass 1: find candidate profiles for each contact, then open the review panel.
+  const matchLinkedIn = useCallback(async () => {
+    const scope = (selected.size ? rows.filter((r) => selected.has(r.__id)) : rows).filter((r) => !r._e.rejected);
+    if (!scope.length) return;
+    setMatching(true); setMatchProg({ done: 0, total: scope.length });
+    const out = [];
+    let done = 0;
+    const it = scope[Symbol.iterator]();
+    const worker = async () => {
+      for (const row of it) {
+        const f = effective(row._e);
+        const nm = effectiveName(row, map, row._e);
+        try {
+          const res = await fetch("/api/linkedin/candidates", {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name: nm, company: f.company || row[map.company] || "", location: f.location || "" }),
+          });
+          const d = await res.json();
+          const candidates = Array.isArray(d.candidates) ? d.candidates : [];
+          if (candidates.length) {
+            const confident = candidates.find((c) => c.confident);
+            out.push({ id: row.__id, name: nm, company: f.company || "", location: f.location || "", candidates, pick: confident ? confident.linkedinUrl : "" });
+          }
+        } catch { /* skip this contact */ }
+        done += 1; setMatchProg({ done, total: scope.length });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(POOL, scope.length) }, worker));
+    out.sort((a, b) => (a.pick ? 1 : 0) - (b.pick ? 1 : 0)); // ones needing review first
+    setMatching(false);
+    setReview(out);
+  }, [rows, selected, map]);
+
+  const setPick = (id, url) =>
+    setReview((rv) => (rv ? rv.map((it) => (it.id === id ? { ...it, pick: url } : it)) : rv));
+
+  // Pass 2: scrape every confirmed profile and merge photo + data into the contact.
+  const pullConfirmed = useCallback(async () => {
+    const items = (review || []).filter((it) => it.pick);
+    if (!items.length) { setReview(null); return; }
+    setPulling(true); setPullProg({ done: 0, total: items.length });
+    let done = 0;
+    const it = items[Symbol.iterator]();
+    const worker = async () => {
+      for (const item of it) {
+        try {
+          const res = await fetch("/api/linkedin/pull", {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ linkedinUrl: item.pick, company: item.company, location: item.location }),
+          });
+          const d = await res.json();
+          const li = d.data;
+          if (li) {
+            const row = rowsRef.current.find((r) => r.__id === item.id);
+            if (row) {
+              const data = { ...(row._e.data || {}) };
+              if (li.photo) data.photo = li.photo;
+              data.linkedinUrl = li.linkedinUrl || item.pick;
+              if (!data.jobTitle && li.jobTitle) data.jobTitle = li.jobTitle;
+              if (!data.company && li.company) data.company = li.company;
+              if (!data.location && li.location) data.location = li.location;
+              if (!data.summary && li.summary) data.summary = li.summary;
+              if (li.fullName && (!data.name || data.nameSource === "original")) { data.name = li.fullName; data.nameSource = "linkedin"; }
+              data.linkedin = true; data.linkedinOutcome = "match";
+              const _e = { ...row._e, data, status: "done", rejected: false };
+              setRows((rs) => rs.map((r) => (r.__id === item.id ? { ...r, _e } : r)));
+              persistEnrichment(row, _e);
+            }
+          }
+        } catch { /* skip this contact */ }
+        done += 1; setPullProg({ done, total: items.length });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(POOL, items.length) }, worker));
+    setPulling(false); setReview(null);
+  }, [review, persistEnrichment]);
 
   /* --------- CSV exports --------- */
   const download = (csv, suffix) => {
@@ -916,6 +1025,12 @@ export default function App() {
                     title="Re-run a deeper, multi-angle search on contacts that came back minimal or derived">
                     <Radar size={15} /> Re-check weak{weakRows.length ? ` (${weakRows.length})` : ""}
                   </button>
+                  {cfg?.linkedin?.configured && (
+                    <button className="cd-btn alt" onClick={matchLinkedIn} disabled={matching || pulling || running}
+                      title="Find each contact's LinkedIn profile, confirm the matches, then pull photos + data">
+                      <LinkIcon size={15} /> {matching ? `Matching ${matchProg.done}/${matchProg.total}` : "Match LinkedIn"}
+                    </button>
+                  )}
                 </div>
                 <span className="cd-vr" />
                 {isGoogle ? (
@@ -1117,6 +1232,56 @@ export default function App() {
           )}
         </div>
       </div>
+
+      {review && (
+        <div className="cd-reviewwrap" role="dialog" aria-modal="true">
+          <div className="cd-reviewcard">
+            <div className="cd-reviewhead">
+              <div>
+                <h3>Confirm LinkedIn matches</h3>
+                <p>{review.length === 0
+                  ? "No LinkedIn candidates were found for these contacts."
+                  : `${review.filter((r) => r.pick).length} of ${review.length} ready to pull. Confident matches are pre-selected — review the uncertain ones below.`}</p>
+              </div>
+              <button className="cd-iconbtn" onClick={() => setReview(null)} title="Close"><X size={16} /></button>
+            </div>
+            <div className="cd-reviewbody">
+              {review.map((item) => (
+                <div className="cd-reviewrow" key={item.id}>
+                  <div className="cd-reviewwho">
+                    <div className="nm">{item.name}</div>
+                    <div className="meta">{[item.company, item.location].filter(Boolean).join(" · ") || "no company/location on file"}</div>
+                  </div>
+                  <div className="cd-cands">
+                    {item.candidates.map((c) => (
+                      <label className={"cd-cand" + (item.pick === c.linkedinUrl ? " on" : "")} key={c.linkedinUrl}>
+                        <input type="radio" name={"pick-" + item.id} checked={item.pick === c.linkedinUrl} onChange={() => setPick(item.id, c.linkedinUrl)} />
+                        <div className="cd-candbody">
+                          <div className="ch">{c.headline || c.fullName || "LinkedIn profile"}{c.confident && <span className="cd-confident">likely</span>}</div>
+                          {(c.location || c.education) && <div className="cl">{[c.location, c.education].filter(Boolean).join(" · ")}</div>}
+                          <a className="cu" href={c.linkedinUrl} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()}>{c.linkedinUrl.replace(/^https?:\/\//, "")}</a>
+                        </div>
+                      </label>
+                    ))}
+                    <label className={"cd-cand skip" + (item.pick === "" ? " on" : "")}>
+                      <input type="radio" name={"pick-" + item.id} checked={item.pick === ""} onChange={() => setPick(item.id, "")} />
+                      <div className="cd-candbody"><div className="ch">Skip — none of these</div></div>
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="cd-reviewfoot">
+              <span className="cd-reviewcount">{pulling ? `Pulling ${pullProg.done}/${pullProg.total}…` : `${review.filter((r) => r.pick).length} selected`}</span>
+              <span style={{ flex: 1 }} />
+              <button className="cd-btn alt" onClick={() => setReview(null)} disabled={pulling}>Cancel</button>
+              <button className="cd-btn" onClick={pullConfirmed} disabled={pulling || !review.some((r) => r.pick)}>
+                <CloudUpload size={15} className={pulling ? "spin" : ""} /> Pull {review.filter((r) => r.pick).length} profile{review.filter((r) => r.pick).length === 1 ? "" : "s"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

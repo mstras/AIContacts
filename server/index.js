@@ -6,7 +6,8 @@ import {
   PORT, DIST, AUTH_ON, AUTH_USER, AUTH_PASS, GOOGLE_ENABLED, ALLOWED_EMAILS, PUBLIC_URL,
 } from "./config.js";
 import { enrichContact, aiStatus } from "./enrich.js";
-import { linkedinStatus } from "./linkedin.js";
+import { linkedinStatus, discoverCandidates, pullProfile } from "./linkedin.js";
+import { cachePhoto } from "./photos.js";
 import { mountAuth, requireAuth } from "./auth.js";
 import { markSynced } from "./db.js";
 import * as store from "./db.js";
@@ -51,6 +52,33 @@ app.post("/api/enrich", async (req, res) => {
     res.json(data);
   } catch (e) {
     res.status(500).json({ error: String(e.message || e) });
+  }
+});
+
+/* ------------------- LinkedIn match (two-pass) ------------------- */
+// Pass 1: find candidate profiles by name (no scrape) for review.
+app.post("/api/linkedin/candidates", requireAuth, async (req, res) => {
+  const { name = "", company = "", location = "" } = req.body || {};
+  try {
+    const candidates = await discoverCandidates({ name, company, location });
+    res.json({ candidates });
+  } catch (e) {
+    res.status(502).json({ error: String(e.message || e) });
+  }
+});
+
+// Pass 2: scrape a confirmed profile URL (full data + real photo, proxied).
+app.post("/api/linkedin/pull", requireAuth, async (req, res) => {
+  const { linkedinUrl = "", company = "", location = "" } = req.body || {};
+  if (!linkedinUrl) return res.status(400).json({ error: "linkedinUrl required" });
+  try {
+    const data = await pullProfile({ linkedinUrl, company, location });
+    if (data && data.photo) {
+      try { data.photo = await cachePhoto(data.photo); } catch { /* keep direct URL */ }
+    }
+    res.json({ data: data || null });
+  } catch (e) {
+    res.status(502).json({ error: String(e.message || e) });
   }
 });
 
