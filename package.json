@@ -1,6 +1,6 @@
 {
   "name": "aicontacts",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "private": true,
   "type": "module",
   "description": "Enrich your contacts via your own AI provider (Anthropic, OpenAI, or Gemini) and sync with Google Contacts. Self-hosted, Dockerized.",
