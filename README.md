@@ -113,8 +113,8 @@ allowlisted emails are let in; everyone else is rejected even with a valid Googl
 | `LINKEDIN_PROVIDER` | _(blank)_ | `brightdata`, or blank to disable LinkedIn lookups. |
 | `BRIGHTDATA_API_KEY` | _(blank)_ | Bright Data API token. Required when `LINKEDIN_PROVIDER=brightdata`. |
 | `BRIGHTDATA_DATASET_ID` | `gd_l1viktl72bvl7bjuj0` | LinkedIn people-profiles (collect-by-URL) dataset. |
-| `BRIGHTDATA_DISCOVER` | `false` | Name lookup for contacts with no LinkedIn URL. Needs a discover dataset (below). |
-| `BRIGHTDATA_DISCOVER_DATASET_ID` | _(blank)_ | Bright Data "discover by name" dataset. Required for name lookups. |
+| `BRIGHTDATA_DISCOVER` | `true` | Look a contact up by **name** when it has no LinkedIn URL. |
+| `BRIGHTDATA_DISCOVER_DATASET_ID` | `gd_m8d03he47z8nwb5xc` | Bright Data "discover by name" dataset. |
 | `LINKEDIN_CACHE_DAYS` | `30` | How long a cached lookup (hit or miss) is reused before re-spending. |
 | `PUBLIC_URL` | _(blank)_ | Public origin; required for Google login; enables secure cookies when https. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | _(blank)_ | OAuth client. Blank = local mode. |
@@ -145,10 +145,11 @@ How it behaves:
 
 - Runs **after** the AI/derived pass, and only when the photo, title, or company is still blank
   (a Gravatar fallback counts as "no photo"). Already-enriched contacts are skipped.
-- Enriches by a contact's known **LinkedIn URL**. Name-based lookup (for contacts with no URL) is
-  **off by default** and needs a separate Bright Data "discover by name" dataset — set
-  `BRIGHTDATA_DISCOVER=true` **and** `BRIGHTDATA_DISCOVER_DATASET_ID`. (The collect-by-URL dataset
-  can't do name discovery, and firing one at it returns a 400.)
+- Enriches by a contact's known **LinkedIn URL**, or by **name** when it has none. Name discovery is
+  on by default via Bright Data's separate "discover by name" dataset (`gd_m8d03he47z8nwb5xc`) — a
+  different dataset from the by-URL one, with `{url, first_name, last_name}` input. A name alone can
+  match the wrong person (common names); the company hint disambiguates when present. Set
+  `BRIGHTDATA_DISCOVER=false` to restrict to URL-only.
 - Every lookup — including a no-match — is **cached** (`LINKEDIN_CACHE_DAYS`) so the same person never
   costs a second credit.
 - Every contact shows the outcome in the UI — **matched**, **no match**, or **failed** (with the

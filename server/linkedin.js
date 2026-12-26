@@ -75,11 +75,10 @@ async function bdFetch(url, opts, signal) {
 }
 
 // Trigger an async collection, then poll until the rows are ready.
-async function brightdataCollect(inputs, { discover = false, datasetId } = {}, deadline) {
+async function brightdataCollect(inputs, { datasetId } = {}, deadline) {
   const params = new URLSearchParams({
     dataset_id: datasetId || BRIGHTDATA_DATASET_ID, format: "json", include_errors: "true",
   });
-  if (discover) { params.set("type", "discover_new"); params.set("discover_by", "name"); }
 
   const timed = () => {
     const c = new AbortController();
@@ -127,16 +126,16 @@ async function brightdata({ linkedinUrl, name, company }) {
   if (linkedinUrl) {
     rows = await brightdataCollect([{ url: normalizeUrl(linkedinUrl) }], {}, deadline);
   } else if (BRIGHTDATA_DISCOVER && BRIGHTDATA_DISCOVER_DATASET_ID && name) {
-    // Discovery needs its own "discover by name" dataset; the collect-by-URL
-    // dataset rejects it. Without one configured we skip (→ no-match) rather
-    // than fire a request Bright Data will 400.
+    // Discovery uses its OWN "discover by name" dataset (default gd_m8d03he47z8nwb5xc),
+    // and its input is {url, first_name, last_name} — the literal LinkedIn home URL
+    // plus the name. (The collect-by-URL dataset can't do name discovery.)
     const parts = String(name).trim().split(/\s+/);
     const first_name = parts.shift() || "";
     const last_name = parts.join(" ");
     if (first_name && last_name) {
       rows = await brightdataCollect(
-        [{ first_name, last_name }],
-        { discover: true, datasetId: BRIGHTDATA_DISCOVER_DATASET_ID },
+        [{ url: "https://www.linkedin.com", first_name, last_name }],
+        { datasetId: BRIGHTDATA_DISCOVER_DATASET_ID },
         deadline,
       );
     }
