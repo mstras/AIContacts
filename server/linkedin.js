@@ -127,24 +127,50 @@ async function brightdataCollect(inputs, { datasetId } = {}, deadline) {
   } finally { s.clear(); }
 }
 
-// Map rows → profiles and pick the best match (company hint first, else first row).
-function pickBest(rows, company) {
+function norm(s) {
+  return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+// Loose match: one string contains the other, or they share a meaningful token.
+function looseMatch(a, b) {
+  a = norm(a); b = norm(b);
+  if (!a || !b) return false;
+  if (a.includes(b) || b.includes(a)) return true;
+  const ta = new Set(a.split(" ").filter((w) => w.length > 2));
+  return b.split(" ").filter((w) => w.length > 2).some((w) => ta.has(w));
+}
+// A name-discovered profile is trusted only when the contact's company or location
+// corroborates it. Names collide, so without this a common name pulls a stranger's
+// photo. With no company and no location to check against, we can't reject.
+function corroborated(profile, { company, location }) {
+  if (!company && !location) return true;
+  if (company && profile.company && looseMatch(profile.company, company)) return true;
+  if (location && profile.location && looseMatch(profile.location, location)) return true;
+  return false;
+}
+
+// Map rows → profiles and pick the best candidate (company, then location, then first).
+function pickBest(rows, { company, location } = {}) {
   const mapped = (Array.isArray(rows) ? rows : []).map(mapProfile).filter(Boolean);
   if (!mapped.length) return null;
   if (company) {
-    const want = String(company).toLowerCase().slice(0, 12);
-    const hit = mapped.find((m) => m.company && m.company.toLowerCase().includes(want));
+    const hit = mapped.find((m) => m.company && looseMatch(m.company, company));
+    if (hit) return hit;
+  }
+  if (location) {
+    const hit = mapped.find((m) => m.location && looseMatch(m.location, location));
     if (hit) return hit;
   }
   return mapped[0];
 }
 
-async function brightdata({ linkedinUrl, name, company }) {
+async function brightdata({ linkedinUrl, name, company, location }) {
   const deadline = Date.now() + BRIGHTDATA_TIMEOUT_MS;
+  const hint = { company, location };
 
-  // 1) Direct profile scrape when we already have a URL — returns the real photo.
+  // 1) Direct profile scrape when we already have a URL — the URL identifies the
+  //    person, so the result is trusted as-is.
   if (linkedinUrl) {
-    return pickBest(await brightdataCollect([{ url: normalizeUrl(linkedinUrl) }], {}, deadline), company);
+    return pickBest(await brightdataCollect([{ url: normalizeUrl(linkedinUrl) }], {}, deadline), hint);
   }
 
   // 2) Otherwise discover by name (its OWN dataset, default gd_m8d03he47z8nwb5xc;
@@ -161,7 +187,7 @@ async function brightdata({ linkedinUrl, name, company }) {
       { datasetId: BRIGHTDATA_DISCOVER_DATASET_ID },
       deadline,
     ),
-    company,
+    hint,
   );
   if (!hit) return null;
 
@@ -169,10 +195,16 @@ async function brightdata({ linkedinUrl, name, company }) {
   // with a by-URL scrape of the matched profile to get the real photo + full fields.
   if (hit.linkedinUrl && Date.now() < deadline) {
     try {
-      const full = pickBest(await brightdataCollect([{ url: hit.linkedinUrl }], {}, deadline), company);
+      const full = pickBest(await brightdataCollect([{ url: hit.linkedinUrl }], {}, deadline), hint);
       if (full) for (const k of Object.keys(full)) if (full[k]) hit[k] = full[k];
     } catch { /* keep the discovery record if the follow-up fails */ }
   }
+
+  // Name discovery can match a different person with the same name. Trust it only
+  // if the contact's company or location corroborates — otherwise drop it so the
+  // contact keeps its (correct) AI/derived data and shows initials, never a
+  // stranger's face.
+  if (!corroborated(hit, hint)) return null;
   return hit;
 }
 
@@ -180,7 +212,7 @@ const PROVIDERS = { brightdata };
 
 /** Look up LinkedIn public data for one person. Returns the mapped profile,
  *  or null (no provider / no match). Throws only on a provider/network error. */
-export async function fetchLinkedIn({ linkedinUrl = "", name = "", company = "" }) {
+export async function fetchLinkedIn({ linkedinUrl = "", name = "", company = "", location = "" }) {
   if (!LINKEDIN_CONFIGURED) return null;
 
   const url = normalizeUrl(linkedinUrl);
@@ -195,7 +227,7 @@ export async function fetchLinkedIn({ linkedinUrl = "", name = "", company = "" 
   const fn = PROVIDERS[LINKEDIN_PROVIDER];
   if (!fn) return null;
 
-  const result = await fn({ linkedinUrl: url, name, company });
+  const result = await fn({ linkedinUrl: url, name, company, location });
   setLinkedinCache(key, result || null);                 // cache misses too
   return result;
 }

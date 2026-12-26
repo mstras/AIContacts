@@ -290,6 +290,7 @@ export async function enrichContact({ name = "", email = "", company = "", deep 
           linkedinUrl: data.linkedinUrl || "",
           name: data.name || cleaned || original,
           company: data.company || company,
+          location: data.location || "",
         });
         if (li) {
           linkedinOutcome = "match";
