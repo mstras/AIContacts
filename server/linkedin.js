@@ -255,6 +255,69 @@ export async function fetchLinkedIn({ linkedinUrl = "", name = "", company = "",
   return result;
 }
 
+/** PASS 1 — find candidate LinkedIn profiles for a contact by name (discovery).
+ *  Returns up to `max` lightweight candidates (no scrape) for review:
+ *  { fullName, headline, location, education, linkedinUrl, confident }. */
+export async function discoverCandidates({ name = "", company = "", location = "", max = 3 }) {
+  if (!LINKEDIN_CONFIGURED || LINKEDIN_PROVIDER !== "brightdata" || !BRIGHTDATA_DISCOVER_DATASET_ID) return [];
+  const parts = String(name).trim().split(/\s+/);
+  const first_name = parts.shift() || "";
+  const last_name = parts.join(" ");
+  if (!first_name || !last_name) return [];
+
+  const key = `cand:${name.toLowerCase().trim()}|${(company || "").toLowerCase().trim()}|${(location || "").toLowerCase().trim()}`;
+  const cached = getLinkedinCache(key, LINKEDIN_CACHE_DAYS * 86400_000);
+  if (cached) return cached.data || [];
+
+  const deadline = Date.now() + BRIGHTDATA_TIMEOUT_MS;
+  const rows = await brightdataCollect(
+    [{ url: "https://www.linkedin.com", first_name, last_name }],
+    { datasetId: BRIGHTDATA_DISCOVER_DATASET_ID },
+    deadline,
+  );
+
+  const seen = new Set();
+  let out = [];
+  for (const rec of (Array.isArray(rows) ? rows : [])) {
+    const rawUrl = firstNonEmpty(rec.url, rec.input_url, rec.linkedin_url);
+    if (!rawUrl) continue;
+    const u = normalizeUrl(rawUrl);
+    if (seen.has(u.toLowerCase())) continue;
+    seen.add(u.toLowerCase());
+    const headline = firstNonEmpty(rec.subtitle, rec.position, rec.headline);
+    const loc = firstNonEmpty(rec.location, [rec.city, rec.country_code].filter(Boolean).join(", ") || null);
+    const byCompany = company && headline && looseMatch(headline, company);
+    const byLocation = location && loc && looseMatch(loc, location);
+    out.push({
+      fullName: firstNonEmpty(rec.name, name),
+      headline: headline || null,
+      location: loc || null,
+      education: firstNonEmpty(rec.education, null),
+      linkedinUrl: u,
+      confident: Boolean(byCompany || byLocation),
+    });
+  }
+  out.sort((a, b) => (b.confident ? 1 : 0) - (a.confident ? 1 : 0));
+  out = out.slice(0, max);
+  setLinkedinCache(key, out);
+  return out;
+}
+
+/** PASS 2 — scrape a CONFIRMED profile URL (full data + real photo). The URL was
+ *  chosen/approved, so it's trusted (no corroboration gate). */
+export async function pullProfile({ linkedinUrl = "", company = "", location = "" }) {
+  if (!LINKEDIN_CONFIGURED) return null;
+  const url = normalizeUrl(linkedinUrl);
+  if (!url) return null;
+  const key = `pull:${url.toLowerCase()}`;
+  const cached = getLinkedinCache(key, LINKEDIN_CACHE_DAYS * 86400_000);
+  if (cached) return cached.data;
+  const deadline = Date.now() + BRIGHTDATA_TIMEOUT_MS;
+  const hit = pickBest(await brightdataCollect([{ url }], {}, deadline), { company, location });
+  setLinkedinCache(key, hit || null);
+  return hit;
+}
+
 export function linkedinStatus() {
   return {
     provider: LINKEDIN_PROVIDER || null,
