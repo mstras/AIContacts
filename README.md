@@ -11,6 +11,8 @@ Repo: <https://github.com/mstras/AIContacts> · Image: `ghcr.io/mstras/aicontact
 
 ## Screenshots
 
+A clean, modern UI in deep violet, with a built-in light/dark theme.
+
 ![Contacts list](docs/screenshots/desktop-contacts-light.png)
 
 | Contact detail | Sign in |
@@ -37,10 +39,11 @@ Dark mode is built in and follows your system (with a manual toggle):
   enrichment either way.
 - **Enrich.** Each contact gets email-derived data (company, website, logo, Gravatar photo), then —
   if an AI provider is configured — a web-grounded **job title, location, profile, and corrected
-  name** merged on top. **Deep re-check** re-runs the weak ones with a more thorough search.
+  name** merged on top. **Re-check weak** re-runs the thin ones with a more thorough search.
 - **LinkedIn (optional).** With a LinkedIn provider configured, a blank **photo / title / company**
-  is filled from LinkedIn PUBLIC profile data. Lookups are cached and skip anyone already enriched,
-  so credits aren't re-spent. See [LinkedIn enrichment](#linkedin-enrichment-optional).
+  is filled from LinkedIn PUBLIC profile data. Each contact shows whether the lookup **matched**,
+  found **no match**, or **failed** (with the error), and results are cached so credits aren't
+  re-spent. See [LinkedIn enrichment](#linkedin-enrichment-optional).
 - **Review.** Filter by status, correct or override any field by hand (your values win), or reject
   the machine's data for a contact.
 - **Sync back.** **Push to Google** writes enriched fields back to Google Contacts — the contacts you
@@ -105,12 +108,13 @@ allowlisted emails are let in; everyone else is rejected even with a valid Googl
 | `AI_PROVIDER` | _(blank)_ | `anthropic` / `openai` / `gemini`. Blank = email-derived only. |
 | `AI_API_KEY` | _(blank)_ | Your key for that provider. |
 | `AI_MODEL` | per-provider | Override model. Defaults `claude-sonnet-4-6` / `gpt-4o` / `gemini-2.0-flash`. |
-| `AI_MODEL_DEEP` | = `AI_MODEL` | Stronger model used only for **Deep check** passes. |
+| `AI_MODEL_DEEP` | = `AI_MODEL` | Stronger model used only for **Re-check weak** / deep passes. |
 | `AI_WEB_SEARCH` | `true` | Provider web-search grounding. |
 | `LINKEDIN_PROVIDER` | _(blank)_ | `brightdata`, or blank to disable LinkedIn lookups. |
 | `BRIGHTDATA_API_KEY` | _(blank)_ | Bright Data API token. Required when `LINKEDIN_PROVIDER=brightdata`. |
 | `BRIGHTDATA_DATASET_ID` | `gd_l1viktl72bvl7bjuj0` | LinkedIn people-profiles (collect-by-URL) dataset. |
-| `BRIGHTDATA_DISCOVER` | `true` | Allow name-based lookup when a contact has no LinkedIn URL. |
+| `BRIGHTDATA_DISCOVER` | `false` | Name lookup for contacts with no LinkedIn URL. Needs a discover dataset (below). |
+| `BRIGHTDATA_DISCOVER_DATASET_ID` | _(blank)_ | Bright Data "discover by name" dataset. Required for name lookups. |
 | `LINKEDIN_CACHE_DAYS` | `30` | How long a cached lookup (hit or miss) is reused before re-spending. |
 | `PUBLIC_URL` | _(blank)_ | Public origin; required for Google login; enables secure cookies when https. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | _(blank)_ | OAuth client. Blank = local mode. |
@@ -141,10 +145,14 @@ How it behaves:
 
 - Runs **after** the AI/derived pass, and only when the photo, title, or company is still blank
   (a Gravatar fallback counts as "no photo"). Already-enriched contacts are skipped.
-- Prefers a contact's known **LinkedIn URL**; otherwise looks up by name + company when
-  `BRIGHTDATA_DISCOVER=true` (slower and can mismatch on common names).
+- Enriches by a contact's known **LinkedIn URL**. Name-based lookup (for contacts with no URL) is
+  **off by default** and needs a separate Bright Data "discover by name" dataset — set
+  `BRIGHTDATA_DISCOVER=true` **and** `BRIGHTDATA_DISCOVER_DATASET_ID`. (The collect-by-URL dataset
+  can't do name discovery, and firing one at it returns a 400.)
 - Every lookup — including a no-match — is **cached** (`LINKEDIN_CACHE_DAYS`) so the same person never
   costs a second credit.
+- Every contact shows the outcome in the UI — **matched**, **no match**, or **failed** (with the
+  provider's error) — alongside a run summary, so you always know whether a scrape worked.
 
 **Cost & coverage.** Bright Data's free tier is ~5,000 records/month, and you're billed ~1 record per
 successful match (no-match = free), so a few-hundred-contact list is effectively free. Coverage is the
