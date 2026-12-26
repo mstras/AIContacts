@@ -11,7 +11,7 @@
 // the customer feeding it URLs. Your API key stays server-side.
 import {
   LINKEDIN_PROVIDER, LINKEDIN_CONFIGURED, LINKEDIN_CACHE_DAYS,
-  BRIGHTDATA_API_KEY, BRIGHTDATA_DATASET_ID, BRIGHTDATA_DISCOVER,
+  BRIGHTDATA_API_KEY, BRIGHTDATA_DATASET_ID, BRIGHTDATA_DISCOVER, BRIGHTDATA_DISCOVER_DATASET_ID,
   BRIGHTDATA_TIMEOUT_MS, BRIGHTDATA_POLL_MS,
 } from "./config.js";
 import { getLinkedinCache, setLinkedinCache } from "./db.js";
@@ -75,9 +75,9 @@ async function bdFetch(url, opts, signal) {
 }
 
 // Trigger an async collection, then poll until the rows are ready.
-async function brightdataCollect(inputs, { discover = false } = {}, deadline) {
+async function brightdataCollect(inputs, { discover = false, datasetId } = {}, deadline) {
   const params = new URLSearchParams({
-    dataset_id: BRIGHTDATA_DATASET_ID, format: "json", include_errors: "true",
+    dataset_id: datasetId || BRIGHTDATA_DATASET_ID, format: "json", include_errors: "true",
   });
   if (discover) { params.set("type", "discover_new"); params.set("discover_by", "name"); }
 
@@ -126,12 +126,19 @@ async function brightdata({ linkedinUrl, name, company }) {
 
   if (linkedinUrl) {
     rows = await brightdataCollect([{ url: normalizeUrl(linkedinUrl) }], {}, deadline);
-  } else if (BRIGHTDATA_DISCOVER && name) {
+  } else if (BRIGHTDATA_DISCOVER && BRIGHTDATA_DISCOVER_DATASET_ID && name) {
+    // Discovery needs its own "discover by name" dataset; the collect-by-URL
+    // dataset rejects it. Without one configured we skip (→ no-match) rather
+    // than fire a request Bright Data will 400.
     const parts = String(name).trim().split(/\s+/);
     const first_name = parts.shift() || "";
     const last_name = parts.join(" ");
     if (first_name && last_name) {
-      rows = await brightdataCollect([{ first_name, last_name }], { discover: true }, deadline);
+      rows = await brightdataCollect(
+        [{ first_name, last_name }],
+        { discover: true, datasetId: BRIGHTDATA_DISCOVER_DATASET_ID },
+        deadline,
+      );
     }
   }
 
@@ -175,6 +182,6 @@ export function linkedinStatus() {
   return {
     provider: LINKEDIN_PROVIDER || null,
     configured: LINKEDIN_CONFIGURED,
-    discover: LINKEDIN_PROVIDER === "brightdata" ? BRIGHTDATA_DISCOVER : false,
+    discover: LINKEDIN_PROVIDER === "brightdata" && BRIGHTDATA_DISCOVER && Boolean(BRIGHTDATA_DISCOVER_DATASET_ID),
   };
 }

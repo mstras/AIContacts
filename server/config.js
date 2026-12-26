@@ -68,10 +68,12 @@ export const BRIGHTDATA_API_KEY = process.env.BRIGHTDATA_API_KEY || "";
 // LinkedIn "people profiles — collect by URL" dataset. Override only if Bright
 // Data changes the id for your account.
 export const BRIGHTDATA_DATASET_ID = process.env.BRIGHTDATA_DATASET_ID || "gd_l1viktl72bvl7bjuj0";
-// Allow name-based discovery when a contact has no LinkedIn URL (slower, noisier,
-// may return the wrong person). Set false to only enrich contacts that already
-// have a LinkedIn URL.
-export const BRIGHTDATA_DISCOVER = (process.env.BRIGHTDATA_DISCOVER ?? "true").toLowerCase() !== "false";
+// Name-based discovery (for contacts with no LinkedIn URL) needs a SEPARATE Bright
+// Data "discover by name" dataset — the collect-by-URL dataset above rejects it with
+// "Incorrect discovery collector id". Off unless you set BRIGHTDATA_DISCOVER=true AND
+// provide a discover dataset id. Slower, and may return the wrong person.
+export const BRIGHTDATA_DISCOVER = (process.env.BRIGHTDATA_DISCOVER ?? "false").toLowerCase() === "true";
+export const BRIGHTDATA_DISCOVER_DATASET_ID = process.env.BRIGHTDATA_DISCOVER_DATASET_ID || "";
 // Async poll budget — scraping takes longer than a plain API call.
 export const BRIGHTDATA_TIMEOUT_MS = Number(process.env.BRIGHTDATA_TIMEOUT_MS || 90000);
 export const BRIGHTDATA_POLL_MS = Number(process.env.BRIGHTDATA_POLL_MS || 3000);
