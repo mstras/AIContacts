@@ -5,6 +5,7 @@ import {
   LINKEDIN_CONFIGURED,
 } from "./config.js";
 import { fetchLinkedIn, isPlaceholderPhoto } from "./linkedin.js";
+import { cachePhoto } from "./photos.js";
 
 const LIMITS = {
   normal: { maxTokens: 1024, maxUses: 5 },
@@ -321,6 +322,12 @@ export async function enrichContact({ name = "", email = "", company = "", deep 
   data.linkedinOutcome = linkedinOutcome;
   data.linkedinError = linkedinError;
   data.aiError = aiError;
+
+  // Capture fragile remote photos (e.g. LinkedIn) locally while the URL is fresh,
+  // so they're served from /api/photo/... instead of an expiring hotlink.
+  if (data.photo) {
+    try { data.photo = await cachePhoto(data.photo); } catch { /* keep the direct URL */ }
+  }
   return data;
 }
 
