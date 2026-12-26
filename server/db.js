@@ -80,6 +80,12 @@ CREATE TABLE IF NOT EXISTS linkedin_cache (
   data TEXT,
   created_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS photo_cache (
+  hash TEXT PRIMARY KEY,
+  ctype TEXT,
+  bytes BLOB,
+  created_at INTEGER
+);
 `);
 
 const now = () => Date.now();
@@ -133,6 +139,22 @@ export function setLinkedinCache(key, data) {
   db.prepare(`INSERT INTO linkedin_cache (key, data, created_at) VALUES (?,?,?)
       ON CONFLICT(key) DO UPDATE SET data=excluded.data, created_at=excluded.created_at`)
     .run(key, data ? JSON.stringify(data) : null, now());
+}
+
+/* --------------------- cached remote photos (BLOB) --------------------- */
+// Photos (e.g. LinkedIn avatars) are fetched once while their URL is fresh and
+// stored here, then served from /api/photo/<hash> so they don't expire or block
+// hotlinking.
+export function hasPhoto(hash) {
+  return !!db.prepare("SELECT 1 FROM photo_cache WHERE hash=?").get(hash);
+}
+export function getPhoto(hash) {
+  return db.prepare("SELECT ctype, bytes FROM photo_cache WHERE hash=?").get(hash);
+}
+export function putPhoto(hash, ctype, bytes) {
+  db.prepare(`INSERT INTO photo_cache (hash, ctype, bytes, created_at) VALUES (?,?,?,?)
+      ON CONFLICT(hash) DO UPDATE SET ctype=excluded.ctype, bytes=excluded.bytes, created_at=excluded.created_at`)
+    .run(hash, ctype, bytes, now());
 }
 
 /* ----------------------------- sessions ----------------------------- */

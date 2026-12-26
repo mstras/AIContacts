@@ -110,6 +110,15 @@ app.post("/api/push", requireAuth, async (req, res) => {
   });
 });
 
+/* ---------------------------- cached photos ---------------------------- */
+app.get("/api/photo/:hash", requireAuth, (req, res) => {
+  const row = store.getPhoto(String(req.params.hash || ""));
+  if (!row || !row.bytes) return res.status(404).end();
+  res.set("Content-Type", row.ctype || "image/jpeg");
+  res.set("Cache-Control", "private, max-age=604800");
+  res.send(row.bytes);
+});
+
 /* ------------------------------ static ------------------------------ */
 if (fs.existsSync(DIST)) {
   app.use(express.static(DIST));

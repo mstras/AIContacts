@@ -4,7 +4,8 @@ import {
   PROVIDER, AI_KEY, SEARCH, REQUEST_TIMEOUT, MODEL, MODEL_DEEP, AI_CONFIGURED,
   LINKEDIN_CONFIGURED,
 } from "./config.js";
-import { fetchLinkedIn } from "./linkedin.js";
+import { fetchLinkedIn, isPlaceholderPhoto } from "./linkedin.js";
+import { cachePhoto } from "./photos.js";
 
 const LIMITS = {
   normal: { maxTokens: 1024, maxUses: 5 },
@@ -259,7 +260,7 @@ export async function enrichContact({ name = "", email = "", company = "", deep 
         for (const k of ["jobTitle", "company", "location", "linkedinUrl", "summary"]) {
           if (ai[k]) { data[k] = ai[k]; usedAI = true; }
         }
-        if (ai.photo) data.photo = ai.photo;
+        if (ai.photo && !isPlaceholderPhoto(ai.photo)) data.photo = ai.photo;
         if (Array.isArray(ai.links) && ai.links.length) data.links = ai.links;
         if (ai.fullName && String(ai.fullName).trim()) {
           data.name = String(ai.fullName).trim();
@@ -280,7 +281,7 @@ export async function enrichContact({ name = "", email = "", company = "", deep 
   let linkedinError = null;
   let linkedinOutcome = "off"; // off | skipped | match | no-match | error
   if (LINKEDIN_CONFIGURED) {
-    const needPhoto = !data.photo || /gravatar\.com/.test(String(data.photo));
+    const needPhoto = !data.photo || /gravatar\.com/.test(String(data.photo)) || isPlaceholderPhoto(data.photo);
     const needTitle = !data.jobTitle;
     const needCompany = !data.company;
     if (needPhoto || needTitle || needCompany) {
@@ -321,6 +322,12 @@ export async function enrichContact({ name = "", email = "", company = "", deep 
   data.linkedinOutcome = linkedinOutcome;
   data.linkedinError = linkedinError;
   data.aiError = aiError;
+
+  // Capture fragile remote photos (e.g. LinkedIn) locally while the URL is fresh,
+  // so they're served from /api/photo/... instead of an expiring hotlink.
+  if (data.photo) {
+    try { data.photo = await cachePhoto(data.photo); } catch { /* keep the direct URL */ }
+  }
   return data;
 }
 
