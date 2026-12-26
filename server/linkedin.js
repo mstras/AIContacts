@@ -133,9 +133,21 @@ function norm(s) {
 // Common words that must NOT, on their own, make two strings "match" — otherwise
 // "New Jersey" corroborates "New York" on the shared word "new".
 const STOP = new Set([
-  "new", "the", "and", "for", "inc", "llc", "ltd", "corp", "group", "company",
-  "united", "states", "america", "usa", "area", "city", "region", "greater",
-  "metropolitan", "county", "district", "of", "at",
+  // generic / geographic
+  "new", "the", "and", "for", "of", "at", "united", "states", "america", "usa",
+  "area", "city", "region", "greater", "metropolitan", "county", "district",
+  // common company-type words (so two unrelated "... Investors" don't corroborate;
+  // only a distinctive token like "Fidelis" should)
+  "inc", "llc", "ltd", "corp", "corporation", "limited", "incorporated", "co",
+  "company", "group", "holdings", "holding", "partners", "partner", "associates",
+  "investors", "investor", "investment", "investments", "capital", "equity",
+  "ventures", "venture", "fund", "funds", "advisors", "advisers", "advisory",
+  "management", "consulting", "consultants", "financial", "finance", "solutions",
+  "services", "service", "international", "global", "enterprises", "systems",
+  "technologies", "realty", "properties", "property", "agency", "trust",
+  // finance / real-estate industry words (namesakes cluster here)
+  "funding", "lending", "loans", "loan", "mortgage", "bank", "banking", "insurance",
+  "brokerage", "broker", "brokers", "real", "estate", "realestate", "homes",
 ]);
 // Loose match: one string contains the other (needle ≥ 4 chars), or they share a
 // meaningful (non-stopword) token.
