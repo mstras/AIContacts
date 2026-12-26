@@ -12,44 +12,44 @@ const POOL = 4; // concurrent enrichment requests
 /* ----------------------------- styles ----------------------------- */
 const STYLE = `
 :root{
-  --page:#F6F7F9; --paper:#FFFFFF; --paper2:#FAFBFC;
-  --line:#ECEEF2; --line2:#E1E4EA;
-  --ink:#0E1220; --ink2:#2A3042; --muted:#5A6172; --faint:#9298A6;
-  --signal:#4F46E5; --signal-soft:#EEEDFD; --signal-line:#D9D7F8; --on-accent:#FFFFFF;
-  --good:#0E9A68; --good-bg:#E6F5EE; --good-line:#C7E8D8;
-  --bad:#C33A54; --bad-bg:#FBE8EC; --bad-line:#F2CBD4;
-  --warn:#B07614; --warn-bg:#FAF0DA; --warn-line:#EFDBB0;
-  --slate:#616A7C; --slate-bg:#EEF0F3; --slate-line:#E0E3E9;
-  --radius:10px;
-  --shadow:0 1px 2px rgba(16,20,32,.04), 0 6px 20px rgba(16,20,32,.06);
-  --shadow-sm:0 1px 2px rgba(16,20,32,.05);
+  --page:#F4F3F8; --paper:#FFFFFF; --paper2:#FAF9FD;
+  --line:#EFECF6; --line2:#E7E4F0;
+  --ink:#15101F; --ink2:#2E2740; --muted:#6B647C; --faint:#9C95AD;
+  --signal:#7C3AED; --signal-soft:#F1EBFE; --signal-line:#E0D4FB; --on-accent:#FFFFFF;
+  --good:#15935B; --good-bg:#E4F6EC; --good-line:#BEE8CF;
+  --bad:#D22D4C; --bad-bg:#FBE7EB; --bad-line:#F3C6CF;
+  --warn:#B4690E; --warn-bg:#FBEFDC; --warn-line:#F0D8AE;
+  --slate:#6B647C; --slate-bg:#F0EEF6; --slate-line:#E4E0EE;
+  --radius:11px;
+  --shadow:0 1px 2px rgba(20,12,34,.05), 0 8px 24px rgba(20,12,34,.06);
+  --shadow-sm:0 1px 2px rgba(20,12,34,.06);
   --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-  --display:'Space Grotesk','Inter',system-ui,sans-serif;
+  --display:'Bricolage Grotesque','Space Grotesk','Inter',system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --page:#0A0C11; --paper:#13161E; --paper2:#171B24;
-  --line:#242A36; --line2:#2E3542;
-  --ink:#ECEEF4; --ink2:#C7CCD8; --muted:#99A1B3; --faint:#687185;
-  --signal:#8289FF; --signal-soft:#1B1F33; --signal-line:#2E3350; --on-accent:#0A0C11;
-  --good:#3BC489; --good-bg:#102519; --good-line:#1E3A2B;
-  --bad:#F26C86; --bad-bg:#2A141A; --bad-line:#40222B;
-  --warn:#E2AC44; --warn-bg:#271E0E; --warn-line:#3B2F17;
-  --slate:#9099AC; --slate-bg:#1A1F28; --slate-line:#262D38;
-  --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.4);
-  --shadow-sm:0 1px 2px rgba(0,0,0,.35);
+  --page:#0C0A14; --paper:#141120; --paper2:#1A1528;
+  --line:#231E36; --line2:#2A2440;
+  --ink:#F1EEF8; --ink2:#CFC9E0; --muted:#9A92B0; --faint:#6F6887;
+  --signal:#A78BFA; --signal-soft:#1E1833; --signal-line:#352C57; --on-accent:#140F22;
+  --good:#43C98A; --good-bg:#102720; --good-line:#1E4635;
+  --bad:#FB7185; --bad-bg:#2C1620; --bad-line:#4D2733;
+  --warn:#E0A450; --warn-bg:#2A2012; --warn-line:#4A3A1C;
+  --slate:#9A92B0; --slate-bg:#1A1528; --slate-line:#2A2440;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.45);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
   color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --page:#0A0C11; --paper:#13161E; --paper2:#171B24;
-  --line:#242A36; --line2:#2E3542;
-  --ink:#ECEEF4; --ink2:#C7CCD8; --muted:#99A1B3; --faint:#687185;
-  --signal:#8289FF; --signal-soft:#1B1F33; --signal-line:#2E3350; --on-accent:#0A0C11;
-  --good:#3BC489; --good-bg:#102519; --good-line:#1E3A2B;
-  --bad:#F26C86; --bad-bg:#2A141A; --bad-line:#40222B;
-  --warn:#E2AC44; --warn-bg:#271E0E; --warn-line:#3B2F17;
-  --slate:#9099AC; --slate-bg:#1A1F28; --slate-line:#262D38;
-  --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.4);
-  --shadow-sm:0 1px 2px rgba(0,0,0,.35);
+  --page:#0C0A14; --paper:#141120; --paper2:#1A1528;
+  --line:#231E36; --line2:#2A2440;
+  --ink:#F1EEF8; --ink2:#CFC9E0; --muted:#9A92B0; --faint:#6F6887;
+  --signal:#A78BFA; --signal-soft:#1E1833; --signal-line:#352C57; --on-accent:#140F22;
+  --good:#43C98A; --good-bg:#102720; --good-line:#1E4635;
+  --bad:#FB7185; --bad-bg:#2C1620; --bad-line:#4D2733;
+  --warn:#E0A450; --warn-bg:#2A2012; --warn-line:#4A3A1C;
+  --slate:#9A92B0; --slate-bg:#1A1528; --slate-line:#2A2440;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.45);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -62,9 +62,9 @@ const STYLE = `
 .cd-head{display:flex;align-items:center;justify-content:space-between;gap:20px;
   padding-bottom:18px;margin-bottom:6px;flex-wrap:wrap}
 .cd-brand{display:flex;align-items:center;gap:11px}
-.cd-mark{width:30px;height:30px;border-radius:9px;background:var(--signal);flex:0 0 auto;
-  display:flex;align-items:center;justify-content:center}
-.cd-word{font-family:var(--display);font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
+.cd-mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#7C3AED,#9333EA);flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(124,58,237,.35)}
+.cd-word{font-family:var(--display);font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.05}
 .cd-word em{font-style:normal;color:var(--signal)}
 .cd-sub{font-size:12px;color:var(--faint);margin-top:1px}
 .cd-headright{display:flex;align-items:center;gap:12px}
@@ -243,6 +243,63 @@ const STYLE = `
 .cd-switch input:checked + .cd-slider{background:var(--signal)}
 .cd-switch input:checked + .cd-slider:before{transform:translateX(16px)}
 
+/* toolbar groups + ghost button */
+.cd-grp{display:flex;align-items:center;gap:8px}
+.cd-grp-lab{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-right:1px}
+.cd-vr{width:1px;align-self:stretch;min-height:22px;background:var(--line2)}
+.cd-sp{flex:1}
+.cd-btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.cd-btn.ghost:hover{background:var(--paper2);color:var(--ink);filter:none}
+
+/* LinkedIn scrape status */
+.cd-li{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;border-radius:7px;
+  padding:3px 8px;border:1px solid transparent;white-space:nowrap}
+.cd-li.ok{background:var(--good-bg);color:var(--good);border-color:var(--good-line)}
+.cd-li.no{background:var(--slate-bg);color:var(--faint);border-color:var(--slate-line)}
+.cd-li.err{background:var(--bad-bg);color:var(--bad);border-color:var(--bad-line);cursor:help}
+.cd-lisum{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);
+  background:var(--signal-soft);border:1px solid var(--signal-line);border-radius:999px;padding:4px 11px}
+.cd-lisum b{color:var(--ink2);font-weight:600}
+.cd-errbox{background:var(--bad-bg);border:1px solid var(--bad-line);color:var(--bad);border-radius:9px;
+  padding:9px 12px;font-size:12.5px;margin:2px 0 12px;line-height:1.5}
+
+/* sign-in page (split) */
+.lgx{min-height:100vh;display:grid;grid-template-columns:1.05fr .95fr}
+.lgx-brand{position:relative;overflow:hidden;color:#fff;padding:56px 54px;display:flex;flex-direction:column;
+  justify-content:space-between;gap:38px;
+  background:radial-gradient(120% 120% at 15% 10%,#A855F7 0%,transparent 55%),
+    radial-gradient(130% 130% at 90% 90%,#6D28D9 0%,transparent 50%),
+    linear-gradient(135deg,#7C3AED,#581C87)}
+.lgx-mesh{position:absolute;inset:0;opacity:.14;background-image:
+  linear-gradient(rgba(255,255,255,.6) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.6) 1px,transparent 1px);
+  background-size:34px 34px;-webkit-mask-image:radial-gradient(120% 90% at 30% 20%,#000,transparent 75%);
+  mask-image:radial-gradient(120% 90% at 30% 20%,#000,transparent 75%)}
+.lgx-top{position:relative;display:flex;align-items:center;gap:12px}
+.lgx-top .cd-word{color:#fff}
+.lgx h1{position:relative;font-family:var(--display);font-size:40px;line-height:1.05;margin:18px 0 0;font-weight:800;max-width:12ch;letter-spacing:-.02em}
+.lgx .lede{position:relative;color:rgba(255,255,255,.82);font-size:15.5px;max-width:44ch;margin-top:14px;line-height:1.55}
+.lgx-feat{position:relative;display:flex;flex-direction:column;gap:14px;margin-top:26px}
+.lgx-feat>div{display:flex;align-items:flex-start;gap:11px;color:rgba(255,255,255,.92);font-size:14px;line-height:1.5}
+.lgx-feat .ck{flex:0 0 auto;width:22px;height:22px;border-radius:7px;background:rgba(255,255,255,.16);display:grid;place-items:center;margin-top:1px}
+.lgx-foot{position:relative;color:rgba(255,255,255,.6);font-size:12.5px}
+.lgx-form{background:var(--paper);display:flex;align-items:center;justify-content:center;padding:40px}
+.lgx-card{width:100%;max-width:380px}
+.lgx-card .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--signal);font-weight:600}
+.lgx-card h2{font-family:var(--display);font-size:27px;margin:10px 0 8px;font-weight:700;letter-spacing:-.02em}
+.lgx-card .sub{color:var(--muted);margin:0 0 26px;font-size:14px}
+.lgx-g{width:100%;display:flex;align-items:center;justify-content:center;gap:11px;cursor:pointer;
+  background:var(--signal);color:var(--on-accent);border:0;border-radius:13px;padding:15px 18px;
+  font-size:15px;font-weight:600;text-decoration:none;box-shadow:var(--shadow)}
+.lgx-g:hover{filter:brightness(1.06)}
+.lgx-g .gw{width:22px;height:22px;border-radius:6px;background:#fff;display:grid;place-items:center;flex:0 0 auto}
+.lgx-div{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12px;margin:22px 0}
+.lgx-div::before,.lgx-div::after{content:"";height:1px;background:var(--line2);flex:1}
+.lgx-note{background:var(--paper2);border:1px solid var(--line2);border-radius:12px;padding:13px 15px;
+  color:var(--muted);font-size:13px;display:flex;gap:10px;align-items:flex-start;line-height:1.5}
+.lgx-note b{color:var(--ink2);font-weight:600}
+.lgx-legal{color:var(--faint);font-size:12px;margin-top:22px;text-align:center;line-height:1.5}
+
 @media (max-width:640px){
   .cd-picker{grid-template-columns:1fr}
   .cd-trow{grid-template-columns:30px 28px 40px 1fr auto}
@@ -250,6 +307,13 @@ const STYLE = `
   .cd-trow.h>div:nth-child(5),.cd-trow.h>div:nth-child(6){display:none}
   .cd-detgrid{grid-template-columns:1fr}
   .cd-editgrid{grid-template-columns:1fr}
+  .cd-grp-lab{display:none}
+  .cd-vr{display:none}
+  .lgx{grid-template-columns:1fr}
+  .lgx-brand{padding:36px 22px;gap:22px}
+  .lgx h1{font-size:30px}
+  .lgx-feat{display:none}
+  .lgx-form{padding:30px 18px 44px}
 }
 `;
 
@@ -316,6 +380,22 @@ function tierOf(e) {
   return "minimal";
 }
 const isWeak = (e) => tierOf(e) === "derived" || tierOf(e) === "minimal";
+
+/* LinkedIn provider (e.g. Bright Data) scrape outcome, for the status badge */
+function liStat(e) {
+  const d = (e && e.data) || {};
+  switch (d.linkedinOutcome) {
+    case "match": return { cls: "ok", txt: "Matched", title: "LinkedIn public profile matched" };
+    case "no-match": return { cls: "no", txt: "No match", title: "Provider ran — no public profile matched" };
+    case "error": return { cls: "err", txt: "Failed", title: "LinkedIn lookup error: " + (d.linkedinError || "unknown") };
+    default: return null; // off, skipped, or not run yet
+  }
+}
+function LiIcon({ cls }) {
+  if (cls === "ok") return <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>;
+  if (cls === "err") return <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg>;
+  return null;
+}
 
 const FILTERS = [
   ["all", "All"], ["enriched", "Enriched"], ["derived", "Derived"],
@@ -420,6 +500,17 @@ export default function App() {
     return c;
   }, [rows]);
   const filteredRows = useMemo(() => rows.filter((r) => inFilter(r._e, filter)), [rows, filter]);
+  const liCounts = useMemo(() => {
+    const c = { match: 0, no: 0, err: 0 };
+    rows.forEach((r) => {
+      const o = r._e?.data?.linkedinOutcome;
+      if (o === "match") c.match++;
+      else if (o === "no-match") c.no++;
+      else if (o === "error") c.err++;
+    });
+    return c;
+  }, [rows]);
+  const liAny = liCounts.match + liCounts.no + liCounts.err;
 
   const allFilteredSelected = filteredRows.length > 0 && filteredRows.every((r) => selected.has(r.__id));
   useEffect(() => {
@@ -668,14 +759,49 @@ export default function App() {
     return <div className="cd-root"><style>{STYLE}</style><div className="cd-wrap" style={{ textAlign: "center", marginTop: "16vh", color: "var(--muted)" }}>Loading…</div></div>;
   }
   if (me.needsLogin) {
+    const ck = (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+    );
     return (
-      <div className="cd-root">
+      <div className="cd-root" style={{ padding: 0 }}>
         <style>{STYLE}</style>
-        <div className="cd-login">
-          <div className="cd-mark"><Mark size={22} /></div>
-          <div className="cd-word">AI<em>Contacts</em></div>
-          <p>Sign in with Google to enrich and sync your contacts. Your workspace is private to your account.</p>
-          <a className="cd-gbtn" href="/auth/google"><LogIn size={16} /> Sign in with Google</a>
+        <div className="lgx">
+          <div className="lgx-brand">
+            <div className="lgx-mesh" />
+            <div>
+              <div className="lgx-top">
+                <div className="cd-mark"><Mark size={18} /></div>
+                <span className="cd-word">AIContacts</span>
+              </div>
+              <h1>Your contacts, made whole.</h1>
+              <p className="lede">Pull from Google or a CSV, enrich with your own AI, verify, and sync the clean records straight back.</p>
+              <div className="lgx-feat">
+                <div><span className="ck">{ck}</span><span>Bring your own AI key — Anthropic, OpenAI or Gemini. Nothing leaves your server.</span></div>
+                <div><span className="ck">{ck}</span><span>Fill in titles, photos and companies, then push the fixes back to Google Contacts.</span></div>
+                <div><span className="ck">{ck}</span><span>Optional LinkedIn lookups via Bright Data — public data, no login sharing.</span></div>
+              </div>
+            </div>
+            <div className="lgx-foot">Self-hosted · private workspace</div>
+          </div>
+          <div className="lgx-form">
+            <div className="lgx-card">
+              <div className="eyebrow">Welcome</div>
+              <h2>Sign in to AIContacts</h2>
+              <p className="sub">Each account gets its own private, persistent workspace.</p>
+              <a className="lgx-g" href="/auth/google">
+                <span className="gw">
+                  <svg width="15" height="15" viewBox="0 0 48 48"><path fill="#4285F4" d="M45 24c0-1.6-.1-3.1-.4-4.5H24v9h11.8c-.5 2.8-2 5.1-4.4 6.7v5.6h7.1C42.7 37 45 31 45 24z" /><path fill="#34A853" d="M24 46c6 0 11-2 14.6-5.3l-7.1-5.6c-2 1.3-4.5 2.1-7.5 2.1-5.8 0-10.7-3.9-12.4-9.2H4.3v5.8C7.9 41.1 15.3 46 24 46z" /><path fill="#FBBC05" d="M11.6 28c-.5-1.3-.7-2.7-.7-4s.3-2.7.7-4v-5.8H4.3C2.8 17.1 2 20.4 2 24s.8 6.9 2.3 9.8L11.6 28z" /><path fill="#EA4335" d="M24 10.5c3.3 0 6.2 1.1 8.5 3.3l6.3-6.3C35 3.9 30 2 24 2 15.3 2 7.9 6.9 4.3 14.2l7.3 5.8C13.3 14.4 18.2 10.5 24 10.5z" /></svg>
+                </span>
+                Continue with Google
+              </a>
+              <div className="lgx-div">access by invitation</div>
+              <div className="lgx-note">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flex: "0 0 auto", marginTop: 1, color: "var(--signal)" }}><path d="M12 2 4 5v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V5l-8-3Z" /></svg>
+                <span>Only emails on this server's <b>allowlist</b> can sign in. Ask the admin to add you if you're turned away.</span>
+              </div>
+              <p className="lgx-legal">By continuing you agree to let AIContacts read and update the contacts you choose.</p>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -772,40 +898,47 @@ export default function App() {
                 </div>
               )}
               <div className="cd-actions">
-                <button className="cd-btn alt cd-iconbtn" onClick={() => setShowEngine(!showEngine)} title="Enrichment engine">
-                  <Settings size={15} />
-                </button>
-                {running ? (
-                  <button className="cd-btn warn" onClick={() => (stopRef.current = true)}>
-                    <StopCircle size={15} /> Stop
+                <div className="cd-grp">
+                  <span className="cd-grp-lab">Enrich</span>
+                  {running ? (
+                    <button className="cd-btn warn" onClick={() => (stopRef.current = true)}>
+                      <StopCircle size={15} /> Stop
+                    </button>
+                  ) : (
+                    <button className="cd-btn" onClick={runAll}><Search size={15} /> Enrich all</button>
+                  )}
+                  <button className="cd-btn alt" onClick={runWeakDeep} disabled={running || !weakRows.length}
+                    title="Re-run a deeper, multi-angle search on contacts that came back minimal or derived">
+                    <Radar size={15} /> Re-check weak{weakRows.length ? ` (${weakRows.length})` : ""}
                   </button>
-                ) : (
-                  <button className="cd-btn" onClick={runAll}><Search size={15} /> Enrich all</button>
-                )}
-                <button className="cd-btn alt" onClick={runWeakDeep} disabled={running || !weakRows.length}
-                  title="Re-run a deeper, multi-angle search on contacts that came back minimal or derived">
-                  <Radar size={15} /> Deep re-check{weakRows.length ? ` (${weakRows.length})` : ""}
-                </button>
+                </div>
+                <span className="cd-vr" />
                 {isGoogle ? (
-                  <>
-                    <button className="cd-btn go" onClick={pushGoogle} disabled={pushing || running}
+                  <div className="cd-grp">
+                    <span className="cd-grp-lab">Google</span>
+                    <button className="cd-btn alt" onClick={syncGoogle} disabled={syncing || running} title="Re-pull your latest contacts from Google">
+                      <RefreshCw size={15} className={syncing ? "spin" : ""} /> Sync from Google
+                    </button>
+                    <button className="cd-btn" onClick={pushGoogle} disabled={pushing || running}
                       title="Write enriched fields back to Google Contacts">
                       <CloudUpload size={15} className={pushing ? "spin" : ""} /> Push to Google{selected.size ? ` (${selected.size})` : ""}
                     </button>
-                    <button className="cd-btn alt cd-iconbtn" onClick={syncGoogle} disabled={syncing || running} title="Re-pull from Google">
-                      <RefreshCw size={15} className={syncing ? "spin" : ""} />
-                    </button>
-                  </>
+                  </div>
                 ) : (
-                  <>
+                  <div className="cd-grp">
+                    <span className="cd-grp-lab">Export</span>
                     <button className="cd-btn alt" onClick={exportGoogle} disabled={!rows.length} title="CSV ready for Google Contacts import">
-                      <Download size={15} /> Google CSV{selected.size ? ` (${selected.size})` : ""}
+                      <Download size={15} /> For Google import{selected.size ? ` (${selected.size})` : ""}
                     </button>
                     <button className="cd-btn alt" onClick={exportFull} disabled={!rows.length} title="Original columns plus enrichment columns">
-                      <Download size={15} /> Full CSV{selected.size ? ` (${selected.size})` : ""}
+                      <Download size={15} /> All columns{selected.size ? ` (${selected.size})` : ""}
                     </button>
-                  </>
+                  </div>
                 )}
+                <span className="cd-sp" />
+                <button className="cd-btn ghost" onClick={() => setShowEngine(!showEngine)} title="Enrichment engine settings">
+                  <Settings size={15} /> Engine
+                </button>
                 <button className="cd-btn alt cd-iconbtn" onClick={reset} title={isGoogle ? "Switch source" : "Load a different file"}>
                   <X size={15} />
                 </button>
@@ -816,8 +949,8 @@ export default function App() {
               <div className="cd-bar" style={{ marginTop: 10, paddingTop: 10, paddingBottom: 10 }}>
                 <div className="cd-selinfo"><Info size={14} /> Google export also available:</div>
                 <div className="cd-actions">
-                  <button className="cd-btn alt" onClick={exportGoogle}><Download size={15} /> Google CSV{selected.size ? ` (${selected.size})` : ""}</button>
-                  <button className="cd-btn alt" onClick={exportFull}><Download size={15} /> Full CSV{selected.size ? ` (${selected.size})` : ""}</button>
+                  <button className="cd-btn alt" onClick={exportGoogle}><Download size={15} /> For Google import{selected.size ? ` (${selected.size})` : ""}</button>
+                  <button className="cd-btn alt" onClick={exportFull}><Download size={15} /> All columns{selected.size ? ` (${selected.size})` : ""}</button>
                 </div>
               </div>
             )}
@@ -870,6 +1003,12 @@ export default function App() {
                   );
                 })}
               </div>
+              {cfg?.linkedin?.configured && liAny > 0 && (
+                <span className="cd-lisum" title="Bright Data LinkedIn results from the last enrichment">
+                  <b>LinkedIn</b> · {liCounts.match} matched · {liCounts.no} no match
+                  {liCounts.err > 0 && <> · <span style={{ color: "var(--bad)" }}>{liCounts.err} error{liCounts.err > 1 ? "s" : ""}</span></>}
+                </span>
+              )}
               <div className="cd-selinfo">
                 {selected.size > 0 ? (
                   <>
@@ -906,6 +1045,7 @@ export default function App() {
                 const f = effective(r._e);
                 const isOpen = open === r.__id;
                 const [chipCls, chipTxt] = chipFor(r._e);
+                const li = liStat(r._e);
                 return (
                   <React.Fragment key={r.__id}>
                     <div className={"cd-trow body" + (r._e.rejected ? " rej" : "")} onClick={() => setOpen(isOpen ? null : r.__id)}>
@@ -927,9 +1067,12 @@ export default function App() {
                           : <div className="cd-cell empty">{r[map.company] || "—"}</div>}
                       </div>
                       <div className="cd-cell">{f.location || <span className="empty">—</span>}</div>
-                      <div>{chipTxt === "—"
-                        ? <span className="cd-dash">—</span>
-                        : <span className={"cd-chip " + chipCls}>{chipTxt}</span>}</div>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 5 }}>
+                        {chipTxt === "—"
+                          ? <span className="cd-dash">—</span>
+                          : <span className={"cd-chip " + chipCls}>{chipTxt}</span>}
+                        {li && <span className={"cd-li " + li.cls} title={li.title}><LiIcon cls={li.cls} /> {li.txt}</span>}
+                      </div>
                     </div>
                     {isOpen && (
                       <Detail row={r} nm={nm} onCommit={commitEdits}
@@ -954,8 +1097,11 @@ export default function App() {
               <b>Sources.</b> Pull contacts from <b>Google</b> (your workspace is saved per account, so enrichment persists
               between visits) or upload a <b>CSV</b>. Either way, enrichment is the same.<br /><br />
               <b>Enrich.</b> Each contact gets email-derived data (company, website, logo, photo), then — if an AI provider is
-              configured — a web-grounded job title, location, profile, and corrected name merged on top. <b>Deep re-check</b>
-              re-runs the MINIMAL/DERIVED ones with a more thorough search.<br /><br />
+              configured — a web-grounded job title, location, profile, and corrected name merged on top. <b>Re-check weak</b>
+              re-runs the thin (minimal/derived) ones with a more thorough search.<br /><br />
+              <b>LinkedIn (optional).</b> With a provider like Bright Data configured, a blank photo, title, or company is filled
+              from LinkedIn public data. Each contact shows whether the lookup <b>matched</b>, found <b>no match</b>, or <b>failed</b>
+              (with the error) — so you always know if a scrape worked.<br /><br />
               <b>Correct or reject.</b> Open a contact to type your own values (these always win) or reject the machine’s data.<br /><br />
               <b>Sync back (Google).</b> <b>Push to Google</b> writes enriched fields back to Google Contacts — the ticked
               rows, or all enriched rows if none are ticked. It merges onto each contact (adding org/title, URLs, and a notes
@@ -995,6 +1141,21 @@ function Detail({ row, nm, onCommit, onReject, onRestore, onRetrace, onDeep }) {
             <div className="cd-banner" style={{ color: "var(--bad)" }}>
               <Info size={15} /> AI step failed ({e.aiError}). Showing email-derived data only.
             </div>
+          )}
+          {(() => {
+            const li = liStat(e);
+            if (!li) return null;
+            return (
+              <div style={{ margin: "0 0 12px", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <span className={"cd-li " + li.cls}><LiIcon cls={li.cls} /> LinkedIn · {li.txt}</span>
+                {li.cls === "ok" && e.data?.linkedinUrl && (
+                  <a className="cd-vlink" href={e.data.linkedinUrl} target="_blank" rel="noreferrer"><ExternalLink size={13} /> View profile</a>
+                )}
+              </div>
+            );
+          })()}
+          {e.data?.linkedinOutcome === "error" && e.data?.linkedinError && (
+            <div className="cd-errbox">LinkedIn lookup failed: {e.data.linkedinError}</div>
           )}
           {e.rejected && (
             <div className="cd-banner"><Ban size={15} /> Enrichment rejected — only original data and your edits will sync/export.</div>
@@ -1087,10 +1248,10 @@ function Detail({ row, nm, onCommit, onReject, onRestore, onRetrace, onDeep }) {
 
 function Mark({ size = 16 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="5" cy="5" r="2.1" fill="#fff" />
-      <circle cx="11" cy="5" r="2.1" fill="#fff" opacity=".6" />
-      <circle cx="8" cy="11" r="2.1" fill="#fff" opacity=".85" />
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <circle cx="16.5" cy="16" r="5.3" fill="#fff" />
+      <path d="M7.5 31c0-5 4-8.5 9-8.5s9 3.5 9 8.5" fill="#fff" />
+      <path d="M30 7.5c.5 2.6 1.4 3.5 4 4-2.6.5-3.5 1.4-4 4-.5-2.6-1.4-3.5-4-4 2.6-.5 3.5-1.4 4-4Z" fill="#fff" />
     </svg>
   );
 }

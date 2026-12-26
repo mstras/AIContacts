@@ -278,6 +278,7 @@ export async function enrichContact({ name = "", email = "", company = "", deep 
   // contact never re-spends a credit. Caching lives in the provider layer.
   let usedLinkedIn = false;
   let linkedinError = null;
+  let linkedinOutcome = "off"; // off | skipped | match | no-match | error
   if (LINKEDIN_CONFIGURED) {
     const needPhoto = !data.photo || /gravatar\.com/.test(String(data.photo));
     const needTitle = !data.jobTitle;
@@ -290,6 +291,7 @@ export async function enrichContact({ name = "", email = "", company = "", deep 
           company: data.company || company,
         });
         if (li) {
+          linkedinOutcome = "match";
           if (needPhoto && li.photo) { data.photo = li.photo; usedLinkedIn = true; }
           if (needTitle && li.jobTitle) { data.jobTitle = li.jobTitle; usedLinkedIn = true; }
           if (needCompany && li.company) { data.company = li.company; usedLinkedIn = true; }
@@ -301,16 +303,22 @@ export async function enrichContact({ name = "", email = "", company = "", deep 
             data.nameSource = "linkedin";
             usedLinkedIn = true;
           }
+        } else {
+          linkedinOutcome = "no-match";
         }
       } catch (e) {
+        linkedinOutcome = "error";
         linkedinError = String(e.message || e);
       }
+    } else {
+      linkedinOutcome = "skipped"; // already had photo + title + company
     }
   }
 
   const base = usedAI ? (deep ? "ai-deep" : "ai") : (requireSearch ? "none" : "derived");
   data.source = usedLinkedIn ? (usedAI ? `${base}+linkedin` : "linkedin") : base;
   data.linkedin = usedLinkedIn;
+  data.linkedinOutcome = linkedinOutcome;
   data.linkedinError = linkedinError;
   data.aiError = aiError;
   return data;
