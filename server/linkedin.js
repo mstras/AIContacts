@@ -130,13 +130,22 @@ async function brightdataCollect(inputs, { datasetId } = {}, deadline) {
 function norm(s) {
   return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
-// Loose match: one string contains the other, or they share a meaningful token.
+// Common words that must NOT, on their own, make two strings "match" — otherwise
+// "New Jersey" corroborates "New York" on the shared word "new".
+const STOP = new Set([
+  "new", "the", "and", "for", "inc", "llc", "ltd", "corp", "group", "company",
+  "united", "states", "america", "usa", "area", "city", "region", "greater",
+  "metropolitan", "county", "district", "of", "at",
+]);
+// Loose match: one string contains the other (needle ≥ 4 chars), or they share a
+// meaningful (non-stopword) token.
 function looseMatch(a, b) {
   a = norm(a); b = norm(b);
   if (!a || !b) return false;
-  if (a.includes(b) || b.includes(a)) return true;
-  const ta = new Set(a.split(" ").filter((w) => w.length > 2));
-  return b.split(" ").filter((w) => w.length > 2).some((w) => ta.has(w));
+  if ((b.length >= 4 && a.includes(b)) || (a.length >= 4 && b.includes(a))) return true;
+  const toks = (s) => s.split(" ").filter((w) => w.length > 2 && !STOP.has(w));
+  const ta = new Set(toks(a));
+  return toks(b).some((w) => ta.has(w));
 }
 // A name-discovered profile is trusted only when the contact's company or location
 // corroborates it. Names collide, so without this a common name pulls a stranger's
@@ -167,15 +176,18 @@ async function brightdata({ linkedinUrl, name, company, location }) {
   const deadline = Date.now() + BRIGHTDATA_TIMEOUT_MS;
   const hint = { company, location };
 
-  // 1) Direct profile scrape when we already have a URL — the URL identifies the
-  //    person, so the result is trusted as-is.
+  // 1) If we have a URL, scrape it first. But the URL is often an AI guess that
+  //    can point at a DIFFERENT person with the same name (e.g. a uk.linkedin.com
+  //    namesake), so we only accept it when the contact's company/location
+  //    corroborates it. If it doesn't, fall through to name discovery.
   if (linkedinUrl) {
-    return pickBest(await brightdataCollect([{ url: normalizeUrl(linkedinUrl) }], {}, deadline), hint);
+    const byUrl = pickBest(await brightdataCollect([{ url: normalizeUrl(linkedinUrl) }], {}, deadline), hint);
+    if (byUrl && corroborated(byUrl, hint)) return byUrl;
   }
 
-  // 2) Otherwise discover by name (its OWN dataset, default gd_m8d03he47z8nwb5xc;
-  //    input is {url, first_name, last_name} with the literal LinkedIn home URL).
-  if (!(BRIGHTDATA_DISCOVER && BRIGHTDATA_DISCOVER_DATASET_ID && name)) return null;
+  // 2) Discover by name (its OWN dataset, default gd_m8d03he47z8nwb5xc; input is
+  //    {url, first_name, last_name} with the literal LinkedIn home URL).
+  if (!(BRIGHTDATA_DISCOVER && BRIGHTDATA_DISCOVER_DATASET_ID && name && Date.now() < deadline)) return null;
   const parts = String(name).trim().split(/\s+/);
   const first_name = parts.shift() || "";
   const last_name = parts.join(" ");
@@ -200,10 +212,9 @@ async function brightdata({ linkedinUrl, name, company, location }) {
     } catch { /* keep the discovery record if the follow-up fails */ }
   }
 
-  // Name discovery can match a different person with the same name. Trust it only
-  // if the contact's company or location corroborates — otherwise drop it so the
-  // contact keeps its (correct) AI/derived data and shows initials, never a
-  // stranger's face.
+  // Trust the match only when the contact's company or location corroborates it —
+  // both a name search and an AI-guessed URL can resolve to a same-name stranger.
+  // Otherwise drop it: keep the (correct) AI/derived data and show initials.
   if (!corroborated(hit, hint)) return null;
   return hit;
 }
