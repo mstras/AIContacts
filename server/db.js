@@ -75,6 +75,11 @@ CREATE TABLE IF NOT EXISTS contacts (
   updated_at INTEGER,
   PRIMARY KEY (user_id, resource_name)
 );
+CREATE TABLE IF NOT EXISTS linkedin_cache (
+  key TEXT PRIMARY KEY,
+  data TEXT,
+  created_at INTEGER
+);
 `);
 
 const now = () => Date.now();
@@ -110,6 +115,24 @@ export function saveAccessToken(userId, accessToken, tokenExpiry) {
 
 export function markSynced(userId) {
   db.prepare("UPDATE users SET synced_at=? WHERE id=?").run(now(), userId);
+}
+
+/* ------------------------- LinkedIn lookup cache ------------------------- */
+// Keyed by normalized LinkedIn URL (or name|company). Stores the mapped profile
+// OR null for a known miss, so repeat lookups never re-spend a provider credit.
+export function getLinkedinCache(key, maxAgeMs) {
+  const r = db.prepare("SELECT data, created_at FROM linkedin_cache WHERE key=?").get(key);
+  if (!r) return null;                                   // never looked up
+  if (maxAgeMs && now() - r.created_at > maxAgeMs) return null; // stale
+  let data = null;
+  try { data = r.data ? JSON.parse(r.data) : null; } catch { data = null; }
+  return { data };                                       // {data} present; data may be null (known miss)
+}
+
+export function setLinkedinCache(key, data) {
+  db.prepare(`INSERT INTO linkedin_cache (key, data, created_at) VALUES (?,?,?)
+      ON CONFLICT(key) DO UPDATE SET data=excluded.data, created_at=excluded.created_at`)
+    .run(key, data ? JSON.stringify(data) : null, now());
 }
 
 /* ----------------------------- sessions ----------------------------- */
