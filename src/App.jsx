@@ -428,7 +428,12 @@ function pushable(r) {
 function mergeApplied(prevE, result) {
   const data = result.data || {};
   const prevPhoto = prevE && prevE.data && prevE.data.photo;
-  const mergedData = (!data.photo && prevPhoto) ? { ...data, photo: prevPhoto } : data;
+  // Keep a previously-known photo across a re-enrich that returns none — but only a
+  // STABLE one (Google/Gravatar). A prior LinkedIn-derived photo (/api/photo or
+  // licdn) must NOT persist: if this pass dropped the match (e.g. corroboration
+  // rejected a same-name stranger), that old photo was the stranger's face.
+  const stalePhoto = prevPhoto && (/\/api\/photo\//.test(prevPhoto) || /licdn\.com/i.test(prevPhoto));
+  const mergedData = (!data.photo && prevPhoto && !stalePhoto) ? { ...data, photo: prevPhoto } : data;
   return { ...result, data: mergedData, edits: (prevE && prevE.edits) || {}, rejected: false };
 }
 
