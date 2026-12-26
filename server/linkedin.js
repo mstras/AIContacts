@@ -40,6 +40,13 @@ const firstNonEmpty = (...vals) => {
   return null;
 };
 
+// LinkedIn's default/ghost avatar is served from static*.licdn.com (a UI-asset host);
+// real profile photos come from media*.licdn.com. Treat the placeholder as "no photo"
+// so it neither gets stored nor blocks a real photo from the by-URL scrape.
+export function isPlaceholderPhoto(u) {
+  return typeof u === "string" && /static[\w.-]*\.licdn\.com/i.test(u);
+}
+
 // Map a Bright Data LinkedIn person record to our enrichment shape. Field names
 // are matched defensively so a schema tweak doesn't silently drop the photo.
 function mapProfile(rec) {
@@ -49,7 +56,8 @@ function mapProfile(rec) {
     rec.location,
     [rec.city, rec.state, rec.country_code].filter(Boolean).join(", ") || null,
   );
-  const photo = firstNonEmpty(rec.avatar, rec.profile_pic_url, rec.profile_image_url, rec.photo);
+  const photoRaw = firstNonEmpty(rec.avatar, rec.profile_pic_url, rec.profile_image_url, rec.photo);
+  const photo = photoRaw && !isPlaceholderPhoto(photoRaw) ? photoRaw : null;
   const title = firstNonEmpty(rec.position, cc.title, rec.headline);
   const company = firstNonEmpty(cc.name, rec.company, rec.current_company_name);
   const url = firstNonEmpty(rec.url, rec.input_url, rec.linkedin_url);
@@ -119,38 +127,53 @@ async function brightdataCollect(inputs, { datasetId } = {}, deadline) {
   } finally { s.clear(); }
 }
 
-async function brightdata({ linkedinUrl, name, company }) {
-  const deadline = Date.now() + BRIGHTDATA_TIMEOUT_MS;
-  let rows = null;
-
-  if (linkedinUrl) {
-    rows = await brightdataCollect([{ url: normalizeUrl(linkedinUrl) }], {}, deadline);
-  } else if (BRIGHTDATA_DISCOVER && BRIGHTDATA_DISCOVER_DATASET_ID && name) {
-    // Discovery uses its OWN "discover by name" dataset (default gd_m8d03he47z8nwb5xc),
-    // and its input is {url, first_name, last_name} — the literal LinkedIn home URL
-    // plus the name. (The collect-by-URL dataset can't do name discovery.)
-    const parts = String(name).trim().split(/\s+/);
-    const first_name = parts.shift() || "";
-    const last_name = parts.join(" ");
-    if (first_name && last_name) {
-      rows = await brightdataCollect(
-        [{ url: "https://www.linkedin.com", first_name, last_name }],
-        { datasetId: BRIGHTDATA_DISCOVER_DATASET_ID },
-        deadline,
-      );
-    }
-  }
-
+// Map rows → profiles and pick the best match (company hint first, else first row).
+function pickBest(rows, company) {
   const mapped = (Array.isArray(rows) ? rows : []).map(mapProfile).filter(Boolean);
   if (!mapped.length) return null;
-
-  // When discovering by name, prefer a row whose company matches the hint.
   if (company) {
     const want = String(company).toLowerCase().slice(0, 12);
     const hit = mapped.find((m) => m.company && m.company.toLowerCase().includes(want));
     if (hit) return hit;
   }
   return mapped[0];
+}
+
+async function brightdata({ linkedinUrl, name, company }) {
+  const deadline = Date.now() + BRIGHTDATA_TIMEOUT_MS;
+
+  // 1) Direct profile scrape when we already have a URL — returns the real photo.
+  if (linkedinUrl) {
+    return pickBest(await brightdataCollect([{ url: normalizeUrl(linkedinUrl) }], {}, deadline), company);
+  }
+
+  // 2) Otherwise discover by name (its OWN dataset, default gd_m8d03he47z8nwb5xc;
+  //    input is {url, first_name, last_name} with the literal LinkedIn home URL).
+  if (!(BRIGHTDATA_DISCOVER && BRIGHTDATA_DISCOVER_DATASET_ID && name)) return null;
+  const parts = String(name).trim().split(/\s+/);
+  const first_name = parts.shift() || "";
+  const last_name = parts.join(" ");
+  if (!(first_name && last_name)) return null;
+
+  const hit = pickBest(
+    await brightdataCollect(
+      [{ url: "https://www.linkedin.com", first_name, last_name }],
+      { datasetId: BRIGHTDATA_DISCOVER_DATASET_ID },
+      deadline,
+    ),
+    company,
+  );
+  if (!hit) return null;
+
+  // Discovery returns a thin record with LinkedIn's placeholder avatar. Follow up
+  // with a by-URL scrape of the matched profile to get the real photo + full fields.
+  if (hit.linkedinUrl && Date.now() < deadline) {
+    try {
+      const full = pickBest(await brightdataCollect([{ url: hit.linkedinUrl }], {}, deadline), company);
+      if (full) for (const k of Object.keys(full)) if (full[k]) hit[k] = full[k];
+    } catch { /* keep the discovery record if the follow-up fails */ }
+  }
+  return hit;
 }
 
 const PROVIDERS = { brightdata };
